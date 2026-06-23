@@ -36,11 +36,30 @@ Phase 0 - 프로젝트 폴더 생성 및 기록 체계 구축
 * `npm run dev` 명령어로 프론트엔드 개발 서버 실행을 확인했다.
 * 루트 `.gitignore` 파일을 생성하여 환경변수, node_modules, 빌드 파일, 로컬 저장 파일이 Git에 올라가지 않도록 설정했다.
 
-### 현재 상태
-
 * Phase 0 완료
 * Phase 1 진행 중
 * 프론트엔드 기본 환경 구성 완료
-* 다음 작업은 FastAPI 백엔드 기본 서버 생성이다.
+
+### FastAPI 백엔드 기본 서버 생성
+
+* `backend` 폴더를 생성했다.
+* Python 가상환경 `.venv`를 생성했다.
+* FastAPI와 실행에 필요한 표준 패키지를 설치했다.
+* `requirements.txt` 파일을 생성하여 백엔드 의존성을 기록했다.
+* `app/main.py` 파일을 생성하고 기본 FastAPI 앱을 작성했다.
+* Next.js 프론트엔드와 통신할 수 있도록 CORS 설정을 추가했다.
+* `/` API와 `/health` API를 생성했다.
+* `fastapi dev app/main.py` 명령어로 백엔드 서버 실행을 확인했다.
+* `http://localhost:8000`에서 기본 응답을 확인했다.
+* `http://localhost:8000/docs`에서 FastAPI 자동 문서 페이지를 확인했다.
+
+
+
+### 현재 상태
+
+* 프론트엔드 기본 환경 구성 완료
+* 백엔드 기본 환경 구성 완료
+* 다음 작업은 프론트엔드와 백엔드 연결 테스트이다.
+
 
 

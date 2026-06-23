@@ -18,9 +18,9 @@
 
 * [v] Node.js/npm 설치 확인
 * [v] Next.js 프론트엔드 생성
-* [ ] FastAPI 백엔드 생성
+* [v] FastAPI 백엔드 생성
 * [v] 프론트엔드 실행 확인
-* [ ] 백엔드 실행 확인
+* [v] 백엔드 실행 확인
 * [ ] GitHub 저장소 연결
 * [ ] 환경변수 파일 구성
 * [v] Root .gitignore 생성
