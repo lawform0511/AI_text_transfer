@@ -36,9 +36,6 @@ Phase 0 - 프로젝트 폴더 생성 및 기록 체계 구축
 * `npm run dev` 명령어로 프론트엔드 개발 서버 실행을 확인했다.
 * 루트 `.gitignore` 파일을 생성하여 환경변수, node_modules, 빌드 파일, 로컬 저장 파일이 Git에 올라가지 않도록 설정했다.
 
-* Phase 0 완료
-* Phase 1 진행 중
-* 프론트엔드 기본 환경 구성 완료
 
 ### FastAPI 백엔드 기본 서버 생성
 
@@ -53,13 +50,35 @@ Phase 0 - 프로젝트 폴더 생성 및 기록 체계 구축
 * `http://localhost:8000`에서 기본 응답을 확인했다.
 * `http://localhost:8000/docs`에서 FastAPI 자동 문서 페이지를 확인했다.
 
+### 프론트엔드-백엔드 연결 테스트
+
+- `frontend/.env.local` 파일을 생성하고 `NEXT_PUBLIC_API_BASE_URL=http://localhost:8000` 환경변수를 설정했다.
+- Next.js 메인 페이지에서 FastAPI 백엔드의 `/health` API를 호출하는 테스트 버튼을 구현했다.
+- 백엔드 연결 성공 시 `status`와 `service` 값을 화면에 표시하도록 구성했다.
+
+### 프론트엔드 환경변수 인식 문제 해결
+
+프론트엔드에서 백엔드 `/health` API를 호출하는 과정에서 `NEXT_PUBLIC_API_BASE_URL` 환경변수가 인식되지 않는 문제가 발생했다.
+
+원인 확인 항목:
+- `.env.local` 파일이 `frontend` 폴더 내부에 있는지 확인
+- 파일명이 `.env.local.txt`로 저장되지 않았는지 확인
+- 환경변수명에 `NEXT_PUBLIC_` 접두사가 있는지 확인
+- `.env.local` 생성 후 Next.js 개발 서버를 재시작했는지 확인
+
+해결 방향:
+- `frontend/.env.local` 파일을 정확한 위치에 생성
+- `NEXT_PUBLIC_API_BASE_URL=http://localhost:8000` 설정
+- 프론트엔드 개발 서버를 재시작하여 환경변수 반영
+
 
 
 ### 현재 상태
 
-* 프론트엔드 기본 환경 구성 완료
-* 백엔드 기본 환경 구성 완료
-* 다음 작업은 프론트엔드와 백엔드 연결 테스트이다.
+- Next.js 프론트엔드 기본 환경 구성 완료
+- FastAPI 백엔드 기본 환경 구성 완료
+- 프론트엔드-백엔드 통신 확인 완료
+- 다음 작업은 음성 파일 업로드 화면과 백엔드 업로드 API 구현이다.
 
 
 
