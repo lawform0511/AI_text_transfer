@@ -34,14 +34,16 @@ def create_job(
         "job_id": job_id,
         "status": "uploaded",
         "original_filename": original_filename,
-        "saved_filename": saved_filename,
-        "saved_path": saved_path,
+        "saved_filename": save_filename,
+        "saved_path": save_path,
         "file_extension": file_extension,
         "content_type": content_type,
         "size": size,
         "created_at": now,
         "updated_at": now,
         "error_message": None,
+        "transcription": None,
+        "transcription_complete_at": None,
     }
 
     JOB_STORE[job_id] = job
@@ -69,5 +71,21 @@ def update_job_status(
     job["status"] = status
     job["updated_at"] = datetime.now().isoformat(timespec="seconds")
     job["error_message"] = error_message
+
+    return job
+
+def save_job_transcript(job_id: str, transcript: str) -> dict[str, Any] | None:
+    job = JOB_STORE.get(job_id)
+
+    if not job:
+        return None
+
+    now = datetime.now().isoformat(timespec="seconds")
+
+    job["status"] = "completed"
+    job["transcript"] = transcript
+    job["transcript_completed_at"] = now
+    job["updated_at"] = now
+    job["error_message"] = None
 
     return job

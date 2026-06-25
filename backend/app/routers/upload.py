@@ -1,6 +1,5 @@
 from pathlib import Path
 from uuid import uuid4
-from app.services.job_store import create_job
 
 from fastapi import APIRouter, File, UploadFile, HTTPException
 
@@ -87,16 +86,12 @@ async def upload_file(file: UploadFile = File(...)):
             detail=f"파일 저장 중 오류가 발생했습니다: {str(error)}",
         )
 
-    job = create_job(
-        original_filename=original_filename,
-        saved_filename=save_filename,
-        saved_path=str(save_path),
-        file_extension=file_extension,
-        content_type=file.content_type,
-        size=total_size,
-    )
-
     return {
         "message": "파일 업로드 성공",
-        "job": job,
+        "original_filename": original_filename,
+        "saved_filename": save_filename,
+        "file_extension": file_extension,
+        "content_type": file.content_type,
+        "size": total_size,
+        "saved_path": str(save_path),
     }
