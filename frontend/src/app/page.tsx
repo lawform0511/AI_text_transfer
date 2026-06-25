@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { use, useState } from "react";
 
 // --- 타입 정의 ---
 
@@ -20,6 +20,16 @@ type DownloadFormat = "docx" | "pptx" | "hwpx" | "hwp";
 type ProgressStep = {
   id: string;
   label: string;
+};
+
+type UploadResponse = {
+  message: string;
+  original_filename: string;
+  saved_filename: string;
+  file_extension: string;
+  content_type: string | null;
+  size: number;
+  saved_path: string;
 };
 
 // --- 선택 옵션 목록 ---
@@ -77,6 +87,11 @@ const PREVIEW_SECTIONS = [
 // --- 메인 페이지 ---
 
 export default function Home() {
+  const [UploadResponse, setUploadResponse] = useState<File | null>(null);
+  const [uploadResult, setUploadResult] = useState<UploadResponse | null>(null);
+  const [uploadLoading, setUploadLoading] = useState(false);
+  const [uploadError, setUploadError] = useState("");
+  
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [summaryType, setSummaryType] = useState<SummaryType>("basic");
   const [downloadFormat, setDownloadFormat] = useState<DownloadFormat>("docx");
@@ -86,8 +101,62 @@ export default function Home() {
   const [healthError, setHealthError] = useState("");
 
   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0] ?? null;
+    const file = event.target.files?.[0];
+
+    setUploadResult(null);
+    setUploadError("");
+
+    if (!file) {
+      setSelectedFile(null);
+      return;
+    }
+
     setSelectedFile(file);
+  };
+
+  const handleUpload = async () => {
+    setUploadResult(null);
+    setUploadError("");
+  
+    if (!selectedFile) {
+      setUploadError("업로드할 파일을 먼저 선택해주세요.");
+      return;
+    }
+  
+    const apiBaseUrl = process.env.NEXT_PUBLIC_API_BASE_URL;
+  
+    if (!apiBaseUrl) {
+      setUploadError("NEXT_PUBLIC_API_BASE_URL 환경변수가 설정되지 않았습니다.");
+      return;
+    }
+  
+    const formData = new FormData();
+    formData.append("file", selectedFile);
+  
+    try {
+      setUploadLoading(true);
+  
+      const response = await fetch(`${apiBaseUrl}/api/upload`, {
+        method: "POST",
+        body: formData,
+      });
+  
+      const data = await response.json();
+  
+      if (!response.ok) {
+        throw new Error(data.detail || "파일 업로드에 실패했습니다.");
+      }
+  
+      setUploadResult(data);
+    } catch (error) {
+      if (error instanceof Error) {
+        setUploadError(error.message);
+      } else {
+        setUploadError("알 수 없는 오류가 발생했습니다.");
+      }
+    } finally {
+      setUploadLoading(false);
+    }
   };
 
   const clearFile = () => {
@@ -165,13 +234,29 @@ export default function Home() {
                 <span className="mt-1 text-xs text-slate-500">
                   또는 이 영역을 눌러 탐색기를 엽니다
                 </span>
-                <input
+                {/* <input
                   id="audio-file"
                   type="file"
                   accept="audio/*"
                   className="hidden"
                   onChange={handleFileChange}
+                /> */}
+
+                <input
+                  type="file"
+                  accept=".mp3,.wav,.m4a,.mp4,.webm,audio/*,video/*"
+                  onChange={handleFileChange}
+                  className="block w-full cursor-pointer rounded-lg border border-gray-300 bg-white p-3 text-sm text-gray-700"
                 />
+
+                {selectedFile && (
+                  <div className="mt-3 rounded-lg bg-gray-50 p-3 text-sm text-gray-700">
+                    <p className="font-medium">선택한 파일</p>
+                    <p>파일명: {selectedFile.name}</p>
+                    <p>파일 크기: {(selectedFile.size / 1024 / 1024).toFixed(2)} MB</p>
+                    <p>파일 형식: {selectedFile.type || "알 수 없음"}</p>
+                  </div>
+                )}
               </label>
 
               {selectedFile && (
@@ -263,11 +348,23 @@ export default function Home() {
             {/* 변환 시작 버튼 (API 미연결 상태) */}
             <button
               type="button"
-              disabled
-              className="w-full rounded-xl bg-slate-300 px-4 py-3 text-sm font-semibold text-slate-600"
+              onClick={handleUpload}
+              disabled={uploadLoading || !selectedFile}
+              className="mt-6 w-full rounded-lg bg-black px-4 py-3 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:bg-gray-400"
             >
-              변환 시작 (API 연결 후 활성화)
+              {uploadLoading ? "업로드 중..." : "변환 시작"}
             </button>
+
+            {uploadError && (
+              <div className="mt-3 rounded-lg bg-red-50 p-3 text-sm text-red-700">
+                {uploadError}
+              </div>
+            )}
+            {uploadResult && (
+              <div className="mt-3 rounded-lg bg-green-50 p-3 text-sm text-green-700">
+                {uploadResult.message}
+              </div>
+            )}
           </section>
 
           {/* 오른쪽: 진행 상태 + 결과 미리보기 */}
