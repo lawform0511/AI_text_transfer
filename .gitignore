@@ -31,3 +31,7 @@ templates/*.tmp
 Thumbs.db
 .vscode/
 .idea/
+
+# Backend uploaded files
+backend/storage/uploads/*
+!backend/storage/uploads/.gitkeep

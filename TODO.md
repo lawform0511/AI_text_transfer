@@ -34,14 +34,14 @@
 * [v] 변환 진행 상태 UI 생성
 * [v] 결과 확인 UI 생성
 * [v] 다운로드 버튼 UI 생성
-- [x] 백엔드 /health 연결 테스트 영역 유지
+- [v] 백엔드 /health 연결 테스트 영역 유지
 
 ## Phase 3. 백엔드 API
 
-* [x ] FastAPI 기본 서버 생성
-* [ x] health check API 생성
-* [ ] 파일 업로드 API 생성
-* [ ] 업로드 파일 저장 기능 구현
+* [v] FastAPI 기본 서버 생성
+* [v] health check API 생성
+* [v] 파일 업로드 API 생성
+* [v] 업로드 파일 저장 기능 구현
 * [ ] 작업 상태 관리 구조 생성
 
 ## Phase 4. 음성 텍스트 변환
