@@ -1,6 +1,16 @@
+import os
+import sys
+
+# Windows 한글/유니코드 처리 안정화
+os.environ.setdefault("PYTHONUTF8", "1")
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8")
+if hasattr(sys.stderr, "reconfigure"):
+    sys.stderr.reconfigure(encoding="utf-8")
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from app.routers import upload, jobs, transcribe
+from app.routers import upload, jobs, transcribe, summarize, documents
 
 
 app = FastAPI(
@@ -9,16 +19,11 @@ app = FastAPI(
     version="0.1.0",
 )
 
-# 프론트엔드 개발 서버 주소
-origins = [
-    "http://localhost:3000",
-    "http://127.0.0.1:3000",
-]
-
 # Next.js 프론트엔드와 통신하기 위한 CORS 설정
+# localhost + 사내망 IP(10.x, 192.168.x) 접속 허용
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=origins,
+    allow_origin_regex=r"https?://(localhost|127\.0\.0\.1|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+)(:\d+)?",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -27,6 +32,8 @@ app.add_middleware(
 app.include_router(upload.router)
 app.include_router(jobs.router)
 app.include_router(transcribe.router)
+app.include_router(summarize.router)
+app.include_router(documents.router)
 
 @app.get("/")
 def read_root():

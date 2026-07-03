@@ -35,3 +35,9 @@ Thumbs.db
 # Backend uploaded files
 backend/storage/uploads/*
 !backend/storage/uploads/.gitkeep
+backend/storage/transcripts/*
+!backend/storage/transcripts/.gitkeep
+backend/storage/summaries/*
+!backend/storage/summaries/.gitkeep
+backend/storage/documents/*
+!backend/storage/documents/.gitkeep
