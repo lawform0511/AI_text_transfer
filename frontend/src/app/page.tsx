@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 import JobsTable from "@/components/JobsTable";
-import { apiUrl, getApiBaseUrl, parseApiError } from "@/lib/api";
+import { apiUrl, describeApiTarget, parseApiError } from "@/lib/api";
 import {
   DOWNLOAD_OPTIONS,
   PREVIEW_SECTIONS,
@@ -327,7 +327,7 @@ export default function Home() {
     } catch (error) {
       if (error instanceof TypeError) {
         setProcessError(
-          `백엔드(${getApiBaseUrl()})에 연결할 수 없습니다. 백엔드를 0.0.0.0:8000으로 실행했는지 확인하세요.`,
+          `백엔드(${describeApiTarget()})에 연결할 수 없습니다. Render면 BACKEND_URL·backend 서비스 상태를 확인하세요.`,
         );
       } else if (error instanceof Error) {
         setProcessError(error.message);
@@ -365,7 +365,7 @@ export default function Home() {
       setJob(data.job);
     } catch (error) {
       if (error instanceof TypeError) {
-        setProcessError(`백엔드(${getApiBaseUrl()})에 연결할 수 없습니다.`);
+        setProcessError(`백엔드(${describeApiTarget()})에 연결할 수 없습니다.`);
       } else if (error instanceof Error) {
         setProcessError(error.message);
       } else {
@@ -424,7 +424,7 @@ export default function Home() {
       setDownloadMessage(`다운로드 완료: ${filename}`);
     } catch (error) {
       if (error instanceof TypeError) {
-        setDownloadError(`백엔드(${getApiBaseUrl()})에 연결할 수 없습니다.`);
+        setDownloadError(`백엔드(${describeApiTarget()})에 연결할 수 없습니다.`);
       } else if (error instanceof Error) {
         setDownloadError(error.message);
       } else {

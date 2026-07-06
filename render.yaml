@@ -34,4 +34,4 @@ services:
         fromService:
           type: web
           name: ai-text-transfer-api
-          property: host
+          property: url

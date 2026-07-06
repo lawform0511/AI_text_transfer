@@ -76,9 +76,8 @@ git push origin main
 
 Blueprint가 hostname만 넣었으면 **`https://` 포함 전체 URL**로 수정.
 
-수정 후 **Manual Deploy → Deploy latest commit** (재배포).
-
-> `BACKEND_URL` 변경은 **빌드 시** Next.js rewrites에 반영됩니다. 반드시 재배포.
+수정 후 **Manual Deploy → Deploy latest commit** (재배포).  
+Route Handler가 **런타임**에 `BACKEND_URL`을 읽으므로, env만 바꿨다면 **재시작(재배포)** 만 하면 됩니다.
 
 ---
 
