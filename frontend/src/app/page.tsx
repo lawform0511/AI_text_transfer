@@ -851,15 +851,15 @@ export default function Home() {
           </section>
         </div>
 
-        <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-          <div className="flex flex-wrap items-center justify-between gap-3">
+        <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
+          <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
             <div>
               <h2 className="text-lg font-semibold">최근 작업</h2>
               <p className="mt-1 text-sm text-slate-500">
-                최근 10건입니다. 행을 클릭하면 상세 페이지에서 결과를 확인할 수 있습니다.
+                최근 10건입니다. 항목을 탭하면 상세 페이지에서 결과를 확인할 수 있습니다.
               </p>
             </div>
-            <div className="flex gap-2">
+            <div className="flex shrink-0 gap-2">
               <Link
                 href="/jobs"
                 className="rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
