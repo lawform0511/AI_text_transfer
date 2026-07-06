@@ -1,4 +1,6 @@
 /** 터널(HTTPS) 주소 — LTE/외부 접속 시 같은 출처로 API 프록시 */
+import { normalizeBackendUrl } from "./backend-url";
+
 const TUNNEL_HOST_SUFFIXES = [
   ".ngrok-free.app",
   ".ngrok-free.dev",
@@ -21,7 +23,7 @@ function isTunnelHostname(hostname: string): boolean {
 export function getApiBaseUrl(): string {
   const explicit = process.env.NEXT_PUBLIC_API_BASE_URL?.trim();
   if (explicit) {
-    return explicit.replace(/\/$/, "");
+    return normalizeBackendUrl(explicit);
   }
 
   if (process.env.NEXT_PUBLIC_USE_API_PROXY === "true") {

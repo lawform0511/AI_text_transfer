@@ -33,12 +33,11 @@ services:
         fromService:
           type: web
           name: ai-text-transfer-api
-          property: url
+          property: host
       - key: NEXT_PUBLIC_USE_API_PROXY
         value: "false"
-      # Route Handler 프록시(/health 등)용 — ngrok 로컬 테스트 시 true로 바꿀 수 있음
       - key: BACKEND_URL
         fromService:
           type: web
           name: ai-text-transfer-api
-          property: url
+          property: host

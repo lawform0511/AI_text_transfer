@@ -71,9 +71,12 @@ git push origin main
 
 | 변수 | 값 |
 | --- | --- |
-| `NEXT_PUBLIC_API_BASE_URL` | `https://ai-text-transfer-api.onrender.com` (backend **전체 URL**) |
+| `NEXT_PUBLIC_API_BASE_URL` | `https://ai-text-transfer-api.onrender.com` (**`.onrender.com` 포함**) |
 | `NEXT_PUBLIC_USE_API_PROXY` | `false` |
-| `BACKEND_URL` | backend와 동일 (프록시 `/health` 테스트용) |
+| `BACKEND_URL` | backend와 동일 |
+
+> Render Blueprint `fromService`가 `https://ai-text-transfer-api`처럼 **짧은 URL**만 줄 수 있습니다.  
+> 반드시 **`https://…onrender.com` 전체 URL**로 수정하세요.
 
 > Render는 frontend·backend **둘 다 HTTPS**라 프록시 없이 backend에 **직접** 호출합니다.  
 > `NEXT_PUBLIC_*` 변경 후 **반드시 재배포**(빌드)해야 브라우저에 반영됩니다.
