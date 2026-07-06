@@ -513,7 +513,7 @@ export default function Home() {
           </h1>
           <p className="mt-3 max-w-3xl text-sm text-slate-600 sm:text-base">
             음성·영상 파일을 업로드하면 텍스트 변환, 요약, 결정사항, 할 일, 담당자 추출 후
-            문서로 다운로드할 수 있습니다. 영상은 음성 트랙만 추출해 변환합니다.
+            문서로 다운로드할 수 있습니다.
           </p>
         </header>
 
@@ -576,12 +576,12 @@ export default function Home() {
                   )}
                 </div>
 
-                <p className="mt-2 text-xs text-slate-500">
+                {/* <p className="mt-2 text-xs text-slate-500">
                   녹음을 정지하면 아래에 녹음 파일이 준비됩니다. 이후 &apos;변환 시작&apos;을 누르세요.
                   {recordingAllowed
                     ? " (LTE·외부에서는 ngrok 등 https 터널로 접속)"
                     : " (지금 주소는 http라 녹음 불가 — MOBILE_USAGE.txt 참고)"}
-                </p>
+                </p> */}
 
                 {!recordingAllowed && (
                   <p className="mt-2 rounded-lg bg-amber-50 p-2 text-xs text-amber-900">
