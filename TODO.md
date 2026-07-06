@@ -80,8 +80,10 @@
 * [v] 다운로드 API 연결 (/api/jobs/{id}/download)
 * [v] 다운로드 완료 사용자 피드백 (Blob 다운로드)
 * [v] 서버 재시작 후 job 디스크 복원 (`load_job_from_disk`)
-* [ ] 작업 이력 저장 (DB)
-* [ ] 결과 목록·상세 페이지 분리
+* [v] 작업 이력 저장 (DB) — SQLite + SQLAlchemy (`jobs`, `job_artifacts`)
+* [v] SQLite + SQLAlchemy 연동 (`jobs`, `job_artifacts`)
+* [v] upload API에 `source_type` (첨부 vs 앱 녹음) 반영
+* [v] 결과 목록·상세 페이지 분리 (`/jobs`, `/jobs/[jobId]`)
 
 ## Phase 8. 포트폴리오 정리
 
@@ -90,8 +92,8 @@
 * [v] 기술 스택 정리
 * [v] 핵심 기능 정리
 * [v] 트러블슈팅 정리
-* [ ] 화면 캡처 추가
-* [ ] 최종 README 정리
+* [v] 화면 캡처 추가 (`docs/screenshots/`)
+* [v] 최종 README 정리
 
 ---
 
@@ -99,9 +101,9 @@
 
 우선순위 높음:
 
-1. **작업 이력 DB** — SQLite 또는 PostgreSQL로 job·결과 영구 저장 (재시작·다운로드 안정성 강화)
-2. **결과 페이지** — 변환 이력 목록, 이전 결과 재다운로드·재요약
-3. **README 최종 정리** — 설치·실행·환경변수·한글(HWP) 요구사항 문서화
+1. ~~**작업 이력 DB (SQLite)**~~ — 완료 (`app/db/`, `job_store.py`, `GET /api/jobs`)
+2. ~~**결과 페이지**~~ — 완료 (`/jobs` 목록, `/jobs/[jobId]` 상세)
+3. ~~**README 최종 정리**~~ — 완료 (설치·실행·환경변수·HWP·트러블슈팅)
 
 우선순위 중간:
 
@@ -116,9 +118,15 @@
 9. Zoom/Meet/Teams 직접 연동
 10. 모바일 앱
 
-## 실행 명령 (개발용)
+## 실행 명령
 
-```bash
+### Render (웹앱)
+
+GitHub push → Render Blueprint → [`docs/CLOUD_DEPLOY.md`](docs/CLOUD_DEPLOY.md)
+
+### 로컬 개발
+
+```powershell
 # 백엔드 (backend 폴더)
 .venv\Scripts\python -m uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 
@@ -134,3 +142,29 @@ npm run dev
 | PPTX | 범용 | 발표·공유용 |
 | HWP | Windows + 한컴오피스 | DOCX 경유 변환, 구버전 한글 OK |
 | HWPX | 한글 2014+ | 구버전 한글은 텍스트로 열림 → HWP/DOCX 사용 |
+
+## DB (SQLite, 구현 완료)
+
+- 상세: [`docs/DATABASE.md`](docs/DATABASE.md)
+- **jobs:** 변환 1건 = 1행, `source_type`으로 첨부 vs 앱 녹음 vs 영상 구분
+- **job_artifacts:** original_audio, transcript, dialogue, summary 등 **종류당 1행**
+- **다운로드:** 사용자 PC 로컬 저장만 — 클릭마다 DB/서버에 중복 저장하지 않음
+
+## Phase 9. Render 웹앱 (PC 꺼도 모바일)
+
+* [v] `render.yaml` — Blueprint (backend + frontend)
+* [v] [`docs/CLOUD_DEPLOY.md`](docs/CLOUD_DEPLOY.md)
+* [v] Render CORS·`onrender.com` · API 프록시
+* [v] Railway 관련 파일·문서 삭제
+* [ ] GitHub push → Render Blueprint 배포 (사용자)
+* [ ] 폰 LTE에서 녹음·변환 E2E (사용자)
+
+## Phase 9b. PC 켜 둔 개발용 (ngrok)
+
+* [v] [`docs/MOBILE_QUICKSTART.md`](docs/MOBILE_QUICKSTART.md), `scripts/start-mobile.ps1`
+
+## Phase 10. 프로덕션 (다음)
+
+* [ ] Render Disk (유료) 또는 DB·스토리지 개선
+* [ ] 백그라운드 작업 큐 (긴 전사 타임아웃)
+* [ ] 사용자 인증 (선택)

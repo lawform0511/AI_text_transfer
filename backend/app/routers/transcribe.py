@@ -1,5 +1,6 @@
 from fastapi import APIRouter, HTTPException
 
+from app.services.media_service import ensure_transcription_source
 from app.services.job_store import (
     get_job,
     save_job_dialogue,
@@ -27,7 +28,8 @@ def transcribe_job_audio(job_id: str):
     try:
         update_job_status(job_id, "transcribing")
 
-        transcript = transcribe_audio_file(saved_path)
+        transcription_source = ensure_transcription_source(job)
+        transcript = transcribe_audio_file(transcription_source)
 
         updated_job = save_job_transcript(job_id, transcript)
 

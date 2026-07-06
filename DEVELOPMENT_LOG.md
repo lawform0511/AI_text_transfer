@@ -1,5 +1,25 @@
 # Development Log
 
+## 2026-07-06 (Render 전환)
+
+### 진행 단계
+
+Phase 9 — Render 웹앱 배포 (Railway·Docker 제거)
+
+### 작업
+
+- `render.yaml` Blueprint, [`docs/CLOUD_DEPLOY.md`](docs/CLOUD_DEPLOY.md)
+- Railway 파일·문서 삭제 (`railway.toml`, `RAILWAY.md`)
+- Render CORS, `onrender.com` API 프록시
+
+---
+
+## 2026-07-06 (Railway — deprecated, 삭제됨)
+
+Docker·Railway 설정은 Render로 대체되어 제거됨.
+
+---
+
 ## 2026-06-23
 
 ### 진행 단계
@@ -254,9 +274,53 @@ Phase 2에서는 메인 화면, 파일 업로드 UI, 요약 방식 선택 UI, �
 - `TODO.md`: Phase 6~7 완료 반영, Phase 9(다음 단계) 우선순위 정리, 실행 명령·형식 가이드 추가.
 - `PORTFOLIO.md`: HWP/HWPX 기능·트러블슈팅·향후 계획 갱신.
 
+### README 최종 정리 (2026-07-03)
+
+- 설치·실행(Windows/macOS), 환경변수, API 개요, SQLite 안내, HWP/HWPX 요구사항, 트러블슈팅 반영.
+- 구버전 내용(PostgreSQL, Phase 0, HWP 미구현 등) 제거·현행화.
+
 ### 다음 개발 우선순위
 
-1. 작업 이력 DB (SQLite 등)
-2. 결과 목록·상세 페이지
-3. README 최종 정리 (설치, HWP/한글 요구사항)
+1. 화면 캡처 (포트폴리오용)
+2. 화자 분리 STT 검토 (AssemblyAI/Deepgram)
+
+### SQLite 스키마 초안 (2026-07-03)
+
+- DB 제품: **SQLite** (`backend/storage/jobs.db`) — 무료, 서버 불필요, MVP에 적합.
+- 설계 문서: **`docs/DATABASE.md`** (DDL, ER, 생명주기, 기존 코드 매핑).
+- **`jobs`:** 변환 1건. `source_type`으로 **파일 첨부(`file_upload`)** vs **앱 녹음(`browser_record`)** 구분. `recording_duration_sec`는 앱 녹음 전용.
+- **`job_artifacts`:** `original_audio`, `transcript`, `dialogue`, `summary` 등 **종류(`artifact_kind`)당 job당 1행**. 재요약·재생성 시 UPDATE(덮어쓰기).
+- **큰 파일:** 바이너리는 `storage/`에 두고 DB에는 경로·텍스트·JSON 메타만.
+- **다운로드:** 사용자 PC 로컬 저장(Blob). **클릭마다 DB/서버에 문서를 추가하지 않음.** (선택적으로 job당 docx/hwp 등 **캐시 1개**만 유지 가능)
+- 코드 연동은 아직 하지 않음 — 다음 단계에서 `job_store` → DB 레이어 교체 예정.
+
+### SQLite 연동 구현 (2026-07-03)
+
+- `app/db/`: SQLAlchemy `Job`, `JobArtifact` 모델 + `init_db()` / `get_db()` 세션.
+- `job_store.py`: 메모리 dict 대신 SQLite CRUD. `job_to_dict()`로 기존 API 응답 형식 유지.
+- `load_job_from_disk()`: 디스크에만 남은 job을 읽어 DB에 import.
+- `upload` API: `source_type`, `recording_duration_sec` Form 필드 추가.
+- `GET /api/jobs`, `GET /api/jobs/{id}` 라우터 추가. `main.py` lifespan에서 `init_db()` 호출.
+- 프론트: 업로드 시 source_type 전달, 녹음 길이 저장, 메인 페이지에 **최근 작업** 테이블(클릭 시 상세 로드).
+- 의존성: `SQLAlchemy==2.0.41` (`requirements.txt`).
+
+### 결과 페이지 (2026-07-03)
+
+- **`/jobs`:** 작업 이력 목록, `source_type` 필터(전체/첨부/녹음), 페이지네이션.
+- **`/jobs/[jobId]`:** 작업 메타데이터, 결과 미리보기, 재요약, 문서 다운로드.
+- 공통: `AppNav`, `JobsTable`, `JobResultPanel`, `src/lib/*`.
+- 메인 페이지 최근 작업 → 상세 페이지로 이동, **전체 이력 보기** 링크 추가.
+
+### 영상 → 텍스트 (2026-07-03)
+
+- **A:** 업로드 허용 확장자에 mp4, mov, avi, mkv, webm, m4v, wmv, mpg 추가. ffmpeg `-vn`으로 음성 추출.
+- **B:** `video_upload` job은 전사 전 `storage/audio/{job_id}.mp3` 추출·캐시, `job_artifacts.extracted_audio` 저장. 재전사 시 재추출 없음.
+- `source_type`: `video_upload` / 작업 이력 필터 추가.
+
+### 화면 캡처 (2026-07-03)
+
+- `docs/screenshots/` — 메인·업로드 UI·작업 이력 캡처 저장.
+- `frontend/scripts/capture-screenshots.mjs` (Playwright + 시스템 Edge), `capture-screenshots.ps1` (Edge CLI).
+- `backend/scripts/seed_demo_job.py` — 상세 페이지 캡처용 데모 job.
+- **주의:** `jobs.db`를 IDE에서 텍스트로 열면 DB 손상 → API hang/500.
 

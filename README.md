@@ -1,99 +1,284 @@
 # AI_text_transfer
 
-## 1. 프로젝트 소개
+음성·녹음 파일을 업로드하면 AI가 텍스트로 변환하고, 요약·결정사항·할 일·담당자를 추출한 뒤 DOCX/PPTX/HWP 문서로 다운로드할 수 있는 웹 서비스입니다.
 
-AI_text_transfer는 음성 파일, 녹음 파일, 영상 파일 또는 화상회의 녹화 파일을 업로드하면 AI가 대화 내용을 텍스트로 변환하고, 요약 및 주요 내용을 자동으로 정리해주는 웹 기반 프로그램입니다.
+## 주요 기능
 
-사용자는 변환된 텍스트를 바탕으로 다음 결과물을 확인하고 다운로드할 수 있습니다.
+| 기능 | 설명 |
+| --- | --- |
+| 파일 업로드 | mp3, wav, m4a, mp4, mov, mkv 등 음성·영상 (최대 200MB) |
+| 브라우저 녹음 | 앱에서 직접 녹음 후 변환 (`browser_record`) |
+| Speech-to-Text | OpenAI Whisper API |
+| AI 요약 | 기본 / 회의록 / 결정·할일 / 발표자료 형식 |
+| 정보 추출 | 결정사항, 할 일, 담당자 (GPT) |
+| 화자 구분 | GPT 추정 (참고용, 전사 후 생성) |
+| 문서 다운로드 | DOCX, PPTX, HWP, HWPX |
+| 작업 이력 | SQLite 저장, `/jobs` 목록·상세 페이지 |
 
-* 전체 대화 텍스트
-* 핵심 요약
-* 주요 결정사항
-* 할 일 목록
-* 담당자 정보
-* DOCX 문서
-* PPTX 발표자료
-* 향후 HWPX/HWP 문서
+## 기술 스택
 
-## 2. 개발 목적
+| 영역 | 기술 |
+| --- | --- |
+| Frontend | Next.js 16, React 19, TypeScript, Tailwind CSS |
+| Backend | Python, FastAPI, SQLAlchemy |
+| AI | OpenAI Whisper (`whisper-1`), GPT (`gpt-4o-mini` 기본) |
+| 문서 | python-docx, python-pptx, python-hwpx, pyhwpx (HWP) |
+| DB | SQLite (`backend/storage/jobs.db`) — **별도 설치 불필요** |
+| 저장소 | 로컬 `backend/storage/` (uploads, transcripts, summaries, documents) |
+| 오디오 변환 | imageio-ffmpeg (Whisper용 mp3 변환·분할) |
 
-회의, 인터뷰, 상담, 녹음, 화상 미팅 내용을 사람이 직접 받아쓰고 정리하는 시간을 줄이는 것이 목적입니다.
+## 사전 요구사항
 
-특히 업무 현장에서 바로 사용할 수 있도록 회의록, 보고서, 발표자료 형태로 자동 변환하는 기능을 개발합니다.
+### 필수 (로컬 개발)
 
-## 3. 핵심 기능
+- **Node.js 20+** 및 npm
+- **Python 3.11+** (3.12 권장)
+- **OpenAI API 키** — [platform.openai.com](https://platform.openai.com)에서 발급
 
-### 1차 MVP 기능
+### Render 배포 (웹앱 · PC 꺼도 OK)
 
-* 음성 파일 업로드
-* 음성 파일 텍스트 변환
-* AI 요약
-* 결정사항 추출
-* 할 일 추출
-* 담당자 추출
-* DOCX 다운로드
-* PPTX 다운로드
+- [Render](https://render.com) 계정 + GitHub 저장소
+- OpenAI API 키
+- **무료 Free 플랜** 가능 — 상세: [`docs/CLOUD_DEPLOY.md`](docs/CLOUD_DEPLOY.md)
 
-### 추후 개발 기능
+### 선택 (기능별)
 
-* 영상 파일에서 오디오 추출
-* HWPX/HWP 다운로드
-* 화자 구분
-* 회의록 템플릿 선택
-* 작업 이력 저장
-* Zoom, Google Meet, Teams 연동
-* 회사별 문서 양식 적용
+| 기능 | 요구사항 |
+| --- | --- |
+| DOCX / PPTX / HWPX | Windows·Mac·Linux 모두 가능 |
+| **HWP 다운로드** | **Windows + 한컴오피스(한글)** 설치 필요 |
+| HWPX 열기 | 한글 **2014 이상** (구버전은 ZIP 텍스트로 보일 수 있음) |
 
-## 4. 기술 스택
+> HWP는 DOCX를 만든 뒤 한글 COM(`pyhwpx`)으로 변환합니다. 한글이 없으면 HWP만 실패하고 DOCX/PPTX는 정상 동작합니다.
 
-### Frontend
+## 프로젝트 구조
 
-* Next.js
-* TypeScript
-* Tailwind CSS
+```
+AI_text_transfer/
+├── render.yaml        # Render Blueprint (backend + frontend)
+├── frontend/          # Next.js 웹 UI
+│   └── src/app/
+├── backend/           # FastAPI API
+│   ├── app/
+│   └── storage/       # jobs.db·업로드 (Render Free: 재배포 시 초기화 가능)
+├── docs/              # CLOUD_DEPLOY.md, DATABASE.md
+├── MOBILE_USAGE.txt
+├── TODO.md
+└── README.md
+```
 
-### Backend
+## PC 꺼도 모바일
 
-* Python
-* FastAPI
+**Render**에 배포하면 PC·Docker·ngrok 없이 **https** URL로 LTE·녹음 가능.
 
-### AI
+1. GitHub push
+2. Render → **New → Blueprint** → `OPENAI_API_KEY` 입력
+3. frontend URL을 폰에 저장
 
-* Speech-to-Text API
-* AI 요약 모델
+**→ [`docs/CLOUD_DEPLOY.md`](docs/CLOUD_DEPLOY.md)**
 
-### Document Generation
+---
 
-* python-docx
-* python-pptx
-* HWPX/HWP 변환 기능은 추후 검토
+## 설치 및 실행
 
-### Database / Storage
+| 방법 | PC 필요? | 문서 |
+| --- | --- | --- |
+| **Render (웹앱)** | ❌ | [`docs/CLOUD_DEPLOY.md`](docs/CLOUD_DEPLOY.md) |
+| **모바일 (ngrok, 개발용)** | ✅ | [`docs/MOBILE_QUICKSTART.md`](docs/MOBILE_QUICKSTART.md) |
+| **로컬 개발** | ✅ | 아래 [로컬 개발](#로컬-개발) |
 
-* PostgreSQL
-* 로컬 Storage
-* 향후 S3 또는 Object Storage 연동
+## 로컬 개발
 
-## 5. 개발 관리 문서
+### 1. 저장소 클론
 
-이 프로젝트는 개발 과정 전체를 기록합니다.
+```bash
+git clone <repository-url>
+cd AI_text_transfer
+```
 
-* README.md: 프로젝트 전체 소개
-* TODO.md: 단계별 개발 체크리스트
-* DEVELOPMENT_LOG.md: 날짜별 개발 기록
-* PORTFOLIO.md: 포트폴리오용 정리
-* AGENTS.md: Cursor AI 작업 규칙
+### 2. 백엔드 설정
 
-## 6. 현재 개발 단계
+```powershell
+cd backend
 
-현재 단계: Phase 0 - 프로젝트 폴더 생성 및 기록 체계 구축
+# 가상환경 생성 및 활성화 (Windows)
+python -m venv .venv
+.venv\Scripts\activate
 
+# 의존성 설치
+.venv\Scripts\pip install -r requirements.txt
+```
 
+**macOS / Linux:**
 
-<!-- 백엔드 서버 시작
-fastapi dev app/main.py
- -->
+```bash
+cd backend
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+```
 
- <!-- 프론트엔드 서버 
- npm run dev
-  -->
+> `requirements.txt`는 **UTF-8**이어야 합니다. `pip install` 시 `Invalid requirement` 오류가 나면 파일 인코딩을 UTF-8로 저장하세요.
+
+### 3. 환경변수
+
+`backend/.env` 파일을 만듭니다 (`.env.example` 참고):
+
+```env
+OPENAI_API_KEY=sk-...
+OPENAI_CHAT_MODEL=gpt-4o-mini
+```
+
+| 변수 | 필수 | 설명 |
+| --- | --- | --- |
+| `OPENAI_API_KEY` | ✅ | OpenAI API 키. **프론트엔드에 넣지 마세요.** |
+| `OPENAI_CHAT_MODEL` | ❌ | 요약용 GPT 모델 (기본: `gpt-4o-mini`) |
+
+### 4. 프론트엔드 설정
+
+```powershell
+cd frontend
+npm install
+```
+
+선택: `frontend/.env.local` (로컬 개발 시 API 주소 고정)
+
+```env
+NEXT_PUBLIC_API_BASE_URL=http://localhost:8000
+```
+
+기본값은 `http://localhost:8000`입니다. 사내망 IP로 접속하면 프론트가 **같은 호스트의 8000 포트**로 자동 연결합니다.
+
+### 5. 서버 실행
+
+**터미널 1 — 백엔드** (`backend` 폴더):
+
+```powershell
+.venv\Scripts\python -m uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+```
+
+**터미널 2 — 프론트** (`frontend` 폴더):
+
+```powershell
+npm run dev
+```
+
+브라우저: **http://localhost:3000**
+
+- API 문서: http://localhost:8000/docs
+- 헬스체크: http://localhost:8000/health
+
+## 사용 방법
+
+1. **변환하기** (`/`) — 파일 선택 또는 녹음 → 요약 방식 선택 → **변환 시작**
+2. 결과 미리보기에서 텍스트·요약 확인 → DOCX/PPTX/HWP 다운로드
+3. **작업 이력** (`/jobs`) — 이전 변환 목록 조회, 클릭 시 상세에서 재다운로드·재요약
+
+### 지원 업로드 형식
+
+**음성:** `flac`, `m4a`, `mp3`, `mpeg`, `mpga`, `oga`, `ogg`, `wav`
+
+**영상:** `mp4`, `mov`, `avi`, `mkv`, `webm`, `m4v`, `wmv`, `mpg` — ffmpeg로 **음성만 추출** 후 Whisper 전사 (`storage/audio/`에 캐시)
+
+25MB를 넘는 추출·변환 결과는 ffmpeg로 자동 분할 후 Whisper에 전달합니다.
+
+### 브라우저 녹음
+
+- `localhost` 또는 **https** 환경에서만 동작합니다.
+- IP 주소만으로 접속하면 마이크가 차단될 수 있습니다.
+
+## 문서 다운로드 형식
+
+| 형식 | 권장 환경 | 비고 |
+| --- | --- | --- |
+| **DOCX** | 범용 | 가장 안정적 |
+| **PPTX** | 범용 | 발표·공유용 |
+| **HWP** | Windows + 한컴오피스 | DOCX 경유 변환, 구버전 한글 OK |
+| **HWPX** | 한글 2014+ | 구버전 한글은 ZIP 텍스트로 열림 → HWP/DOCX 사용 |
+
+## API 개요
+
+| Method | Path | 설명 |
+| --- | --- | --- |
+| `POST` | `/api/upload` | 파일 업로드 (`source_type`, `recording_duration_sec`) |
+| `GET` | `/api/jobs` | 작업 목록 (`source_type`, `limit`, `offset`) |
+| `GET` | `/api/jobs/{id}` | 작업 상세 |
+| `POST` | `/api/jobs/{id}/transcribe` | Whisper 전사 |
+| `POST` | `/api/jobs/{id}/summarize` | GPT 요약 (`summary_type`) |
+| `GET` | `/api/jobs/{id}/download?format=` | docx / pptx / hwp / hwpx |
+
+## 데이터베이스 (SQLite)
+
+- 경로: `backend/storage/jobs.db`
+- 서버 시작 시 `init_db()`로 테이블 자동 생성
+- **SQLite CLI·별도 DB 서버 설치 불필요** (Python 내장)
+- 스키마 상세: [`docs/DATABASE.md`](docs/DATABASE.md)
+
+다운로드는 사용자 PC에 Blob으로 저장되며, **클릭할 때마다 DB에 중복 저장하지 않습니다.**
+
+## 자주 발생하는 문제
+
+### `pip install -r requirements.txt` 실패 (Invalid requirement)
+
+`requirements.txt`가 UTF-16으로 저장된 경우입니다. VS Code 등에서 **UTF-8**로 다시 저장하세요.
+
+### `cd backend` — 경로를 찾을 수 없음
+
+이미 `backend` 폴더 안이면 `cd backend`를 다시 실행하지 마세요.
+
+### 백엔드 연결 실패
+
+- 백엔드를 `--host 0.0.0.0 --port 8000`으로 실행했는지 확인
+- 방화벽에서 8000 포트 허용
+
+### `database disk image is malformed`
+
+`jobs.db`를 Cursor/VS Code에서 **텍스트 파일처럼 열었다가 저장**하면 SQLite가 깨집니다.
+
+1. `jobs.db` 탭을 닫고 백엔드를 중지
+2. `cd backend && .venv\Scripts\python scripts\seed_demo_job.py` 실행
+3. 백엔드 재시작
+
+### HWP 다운로드 실패
+
+- Windows + 한컴오피스 설치 여부 확인
+- 한글 보안 모듈·COM 자동화 허용
+- 실패 시 **DOCX** 사용
+
+### HWPX가 한글에서 깨져 보임
+
+구버전 한글은 HWPX 필터가 없어 ZIP 원문이 텍스트로 표시됩니다. **HWP** 또는 **DOCX**를 사용하세요.
+
+### Render에서 HWP 실패
+
+Linux 서버에서는 HWP(COM)를 지원하지 않습니다. **DOCX / PPTX / HWPX**를 사용하세요.
+
+### Render 배포
+
+[`docs/CLOUD_DEPLOY.md`](docs/CLOUD_DEPLOY.md) 참고.
+
+## 개발 문서
+
+| 파일 | 내용 |
+| --- | --- |
+| [`TODO.md`](TODO.md) | 단계별 체크리스트 |
+| [`DEVELOPMENT_LOG.md`](DEVELOPMENT_LOG.md) | 날짜별 개발 기록 |
+| [`PORTFOLIO.md`](PORTFOLIO.md) | 포트폴리오용 정리 |
+| [`docs/CLOUD_DEPLOY.md`](docs/CLOUD_DEPLOY.md) | **Render 배포 (PC 꺼도 모바일)** |
+| [`docs/MOBILE_QUICKSTART.md`](docs/MOBILE_QUICKSTART.md) | PC 켜 둔 채 ngrok |
+| [`docs/DATABASE.md`](docs/DATABASE.md) | SQLite 스키마 |
+| [`MOBILE_USAGE.txt`](MOBILE_USAGE.txt) | 폰 녹음·LTE(ngrok) |
+| [`AGENTS.md`](AGENTS.md) | Cursor AI 작업 규칙 |
+
+## 현재 개발 단계
+
+**MVP 완료** — 업로드·전사·요약·문서 다운로드·SQLite 작업 이력·결과 페이지까지 구현됨.
+
+향후 검토: 화자 분리 STT(AssemblyAI 등), 회의 플랫폼 연동, 사용자 인증.
+
+## 화면 캡처
+
+포트폴리오용 스크린샷: [`docs/screenshots/`](docs/screenshots/)  
+재캡처: `cd frontend && npm run screenshots`
+
+프로젝트 내부용 / 포트폴리오 목적 (별도 LICENSE 파일 없음).

@@ -1,183 +1,40 @@
 "use client";
 
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
-// --- 타입 정의 ---
-
-type HealthResponse = {
-  status: string;
-  service: string;
-};
-
-type SummaryType =
-  | "basic"
-  | "meeting"
-  | "decision"
-  | "presentation";
-
-type DownloadFormat = "docx" | "pptx" | "hwpx" | "hwp";
-
-type JobStatus =
-  | "uploaded"
-  | "transcribing"
-  | "transcribed"
-  | "summarizing"
-  | "generating_documents"
-  | "completed"
-  | "failed";
-
-type Job = {
-  job_id: string;
-  status: JobStatus;
-  original_filename: string;
-  saved_filename: string;
-  saved_path: string;
-  file_extension: string;
-  content_type: string | null;
-  size: number;
-  created_at: string;
-  updated_at: string;
-  error_message: string | null;
-  transcript: string | null;
-  transcript_path: string | null;
-  transcript_completed_at: string | null;
-  dialogue: string | null;
-  dialogue_path: string | null;
-  summary_type: SummaryType | null;
-  summary: string | null;
-  decisions: string[];
-  tasks: string[];
-  assignees: string[];
-  summary_path: string | null;
-  summary_completed_at: string | null;
-  summary_model: string | null;
-};
-
-type UploadResponse = {
-  message: string;
-  job: Job;
-};
-
-type TranscribeResponse = {
-  message: string;
-  job: Job;
-};
-
-type SummarizeResponse = {
-  message: string;
-  job: Job;
-};
-
-type ProcessingStep = "idle" | "uploading" | "transcribing" | "summarizing";
-
-// --- 선택 옵션 목록 ---
-
-const SUMMARY_OPTIONS: { value: SummaryType; label: string; description: string }[] = [
-  {
-    value: "basic",
-    label: "기본 요약",
-    description: "핵심 내용을 짧게 정리합니다.",
-  },
-  {
-    value: "meeting",
-    label: "회의록 형식",
-    description: "참석자, 안건, 논의 내용 형태로 정리합니다.",
-  },
-  {
-    value: "decision",
-    label: "결정사항/할일 중심",
-    description: "결정된 내용과 후속 할 일을 중심으로 정리합니다.",
-  },
-  {
-    value: "presentation",
-    label: "발표자료 형식",
-    description: "슬라이드에 적합한 구조로 정리합니다.",
-  },
-];
-
-const DOWNLOAD_OPTIONS: {
-  value: DownloadFormat;
-  label: string;
-  ready: boolean;
-  note?: string;
-}[] = [
-  { value: "docx", label: "DOCX", ready: true },
-  { value: "pptx", label: "PPTX", ready: true },
-  { value: "hwp", label: "HWP", ready: true },
-  { value: "hwpx", label: "HWPX", ready: false, note: "한글 2014+" },
-];
-
-const READY_DOWNLOAD_FORMATS = new Set(
-  DOWNLOAD_OPTIONS.filter((option) => option.ready).map((option) => option.value),
-);
-
-const PROGRESS_STEPS = [
-  { id: "wait", label: "파일 대기" },
-  { id: "upload", label: "업로드" },
-  { id: "transcribe", label: "텍스트 변환" },
-  { id: "summarize", label: "요약 생성" },
-  { id: "document", label: "문서 생성" },
-] as const;
-
-const PREVIEW_SECTIONS = [
-  { id: "dialogue", title: "화자별 대화 (AI 추정)", jobKey: "dialogue" as const },
-  { id: "fullText", title: "전체 텍스트", jobKey: "transcript" as const },
-  { id: "summary", title: "요약", jobKey: null },
-  { id: "decisions", title: "결정사항", jobKey: null },
-  { id: "tasks", title: "할 일", jobKey: null },
-  { id: "assignees", title: "담당자", jobKey: null },
-] as const;
-
-function getSupportedRecordingMime(): string {
-  if (typeof MediaRecorder === "undefined") {
-    return "";
-  }
-
-  const candidates = ["audio/webm", "audio/mp4", "audio/ogg"];
-  return candidates.find((mime) => MediaRecorder.isTypeSupported(mime)) || "";
-}
-
-function recordingMimeToExtension(mime: string): string {
-  if (mime.includes("webm")) return "webm";
-  if (mime.includes("mp4")) return "mp4";
-  if (mime.includes("ogg")) return "ogg";
-  if (mime.includes("mpeg")) return "mp3";
-  return "webm";
-}
-
-function formatDuration(totalSeconds: number): string {
-  const minutes = Math.floor(totalSeconds / 60)
-    .toString()
-    .padStart(2, "0");
-  const seconds = (totalSeconds % 60).toString().padStart(2, "0");
-  return `${minutes}:${seconds}`;
-}
-
-function getApiBaseUrl(): string {
-  if (typeof window !== "undefined") {
-    const { hostname } = window.location;
-
-    // IP/사내망으로 접속하면 같은 PC의 백엔드(8000)로 연결
-    if (hostname !== "localhost" && hostname !== "127.0.0.1") {
-      return `http://${hostname}:8000`;
-    }
-  }
-
-  return process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000";
-}
-
-function parseApiError(data: unknown, fallback: string): string {
-  if (
-    typeof data === "object" &&
-    data !== null &&
-    "detail" in data &&
-    typeof (data as { detail: unknown }).detail === "string"
-  ) {
-    return (data as { detail: string }).detail;
-  }
-
-  return fallback;
-}
+import JobsTable from "@/components/JobsTable";
+import { apiUrl, getApiBaseUrl, parseApiError } from "@/lib/api";
+import {
+  DOWNLOAD_OPTIONS,
+  PREVIEW_SECTIONS,
+  PROGRESS_STEPS,
+  READY_DOWNLOAD_FORMATS,
+  SUMMARY_OPTIONS,
+} from "@/lib/constants";
+import { formatDuration } from "@/lib/format";
+import { getPreviewText } from "@/lib/job-preview";
+import { inferSourceTypeFromFile, UPLOAD_ACCEPT } from "@/lib/media";
+import {
+  canUseMicrophoneRecording,
+  getMicrophoneBlockedHelp,
+  getSupportedRecordingMime,
+  recordingMimeToExtension,
+} from "@/lib/recording";
+import type {
+  DownloadFormat,
+  HealthResponse,
+  Job,
+  JobListItem,
+  JobsListResponse,
+  ProcessingStep,
+  SourceType,
+  SummaryType,
+  TranscribeResponse,
+  UploadResponse,
+  SummarizeResponse,
+} from "@/lib/types";
 
 function getActiveProgressIndex(
   selectedFile: File | null,
@@ -212,37 +69,6 @@ function getActiveProgressIndex(
   }
 }
 
-function formatList(items: string[] | null | undefined, emptyText: string): string {
-  if (!items || items.length === 0) {
-    return emptyText;
-  }
-
-  return items.map((item) => `- ${item}`).join("\n");
-}
-
-function getPreviewText(sectionId: string, job: Job | null): string {
-  if (!job) {
-    return "아직 결과가 없습니다.";
-  }
-
-  switch (sectionId) {
-    case "dialogue":
-      return job.dialogue || "화자 구분 결과가 아직 없습니다.";
-    case "fullText":
-      return job.transcript || "텍스트 변환 중이거나 아직 결과가 없습니다.";
-    case "summary":
-      return job.summary || "GPT 요약 결과가 아직 없습니다.";
-    case "decisions":
-      return formatList(job.decisions, "추출된 결정사항이 없습니다.");
-    case "tasks":
-      return formatList(job.tasks, "추출된 할 일이 없습니다.");
-    case "assignees":
-      return formatList(job.assignees, "추출된 담당자 정보가 없습니다.");
-    default:
-      return "아직 결과가 없습니다.";
-  }
-}
-
 function getProcessingLabel(processingStep: ProcessingStep): string {
   if (processingStep === "uploading") {
     return "업로드 중...";
@@ -262,6 +88,7 @@ function getProcessingLabel(processingStep: ProcessingStep): string {
 // --- 메인 페이지 ---
 
 export default function Home() {
+  const router = useRouter();
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [job, setJob] = useState<Job | null>(null);
   const [processingStep, setProcessingStep] = useState<ProcessingStep>("idle");
@@ -281,13 +108,19 @@ export default function Home() {
   const recordedChunksRef = useRef<Blob[]>([]);
   const streamRef = useRef<MediaStream | null>(null);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const lastRecordingDurationRef = useRef<number | null>(null);
 
+  const [fileSource, setFileSource] = useState<SourceType | null>(null);
+  const [recentJobs, setRecentJobs] = useState<JobListItem[]>([]);
+  const [recentJobsLoading, setRecentJobsLoading] = useState(false);
   const [summaryType, setSummaryType] = useState<SummaryType>("basic");
   const [downloadFormat, setDownloadFormat] = useState<DownloadFormat>("docx");
 
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [healthLoading, setHealthLoading] = useState(false);
   const [healthError, setHealthError] = useState("");
+
+  const recordingAllowed = canUseMicrophoneRecording();
 
   const isProcessing = processingStep !== "idle";
   const activeProgressIndex = getActiveProgressIndex(selectedFile, job, processingStep);
@@ -307,13 +140,28 @@ export default function Home() {
     };
   }, []);
 
+  useEffect(() => {
+    void fetchRecentJobs();
+  }, []);
+
   const handleStartRecording = async () => {
     setRecordError("");
 
+    if (!canUseMicrophoneRecording()) {
+      setRecordError(getMicrophoneBlockedHelp());
+      return;
+    }
+
     if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
       setRecordError(
-        "이 브라우저에서는 녹음을 사용할 수 없습니다. (마이크 녹음은 localhost 또는 https에서만 가능)",
+        "이 브라우저에서는 녹음을 사용할 수 없습니다. Chrome 또는 Safari 최신 버전을 사용하세요.",
       );
+      return;
+    }
+
+    const mimeType = getSupportedRecordingMime();
+    if (!mimeType) {
+      setRecordError("이 브라우저는 녹음 형식을 지원하지 않습니다. 파일 업로드를 사용하세요.");
       return;
     }
 
@@ -321,8 +169,7 @@ export default function Home() {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       streamRef.current = stream;
 
-      const mimeType = getSupportedRecordingMime();
-      const recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
+      const recorder = new MediaRecorder(stream, { mimeType });
 
       recordedChunksRef.current = [];
 
@@ -342,6 +189,7 @@ export default function Home() {
         streamRef.current?.getTracks().forEach((track) => track.stop());
         streamRef.current = null;
 
+        setFileSource("browser_record");
         setSelectedFile(recordedFile);
         setJob(null);
         setProcessError("");
@@ -359,16 +207,22 @@ export default function Home() {
       timerRef.current = setInterval(() => {
         setRecordingSeconds((prev) => prev + 1);
       }, 1000);
-    } catch {
-      setRecordError(
-        "마이크에 접근할 수 없습니다. 마이크 권한을 허용했는지 확인하세요. (IP 접속 시에는 녹음이 차단됩니다)",
-      );
+    } catch (error) {
+      const name = error instanceof DOMException ? error.name : "";
+      if (name === "NotAllowedError" || name === "PermissionDeniedError") {
+        setRecordError(
+          "마이크 권한이 거부되었습니다. 브라우저 설정에서 이 사이트의 마이크를 허용한 뒤 다시 시도하세요.",
+        );
+      } else {
+        setRecordError(getMicrophoneBlockedHelp());
+      }
       streamRef.current?.getTracks().forEach((track) => track.stop());
       streamRef.current = null;
     }
   };
 
   const handleStopRecording = () => {
+    lastRecordingDurationRef.current = recordingSeconds;
     mediaRecorderRef.current?.stop();
     mediaRecorderRef.current = null;
     setIsRecording(false);
@@ -386,9 +240,13 @@ export default function Home() {
 
     if (!file) {
       setSelectedFile(null);
+      setFileSource(null);
+      lastRecordingDurationRef.current = null;
       return;
     }
 
+    setFileSource(inferSourceTypeFromFile(file));
+    lastRecordingDurationRef.current = null;
     setSelectedFile(file);
   };
 
@@ -403,20 +261,23 @@ export default function Home() {
       return;
     }
 
-    const apiBaseUrl = getApiBaseUrl();
-
-    if (!apiBaseUrl) {
-      setProcessError("백엔드 API 주소를 찾을 수 없습니다.");
-      return;
-    }
-
     const formData = new FormData();
     formData.append("file", selectedFile);
+    formData.append("source_type", fileSource ?? "file_upload");
+    if (
+      (fileSource ?? "file_upload") === "browser_record" &&
+      lastRecordingDurationRef.current != null
+    ) {
+      formData.append(
+        "recording_duration_sec",
+        String(lastRecordingDurationRef.current),
+      );
+    }
 
     try {
       setProcessingStep("uploading");
 
-      const uploadResponse = await fetch(`${apiBaseUrl}/api/upload`, {
+      const uploadResponse = await fetch(apiUrl("/api/upload"), {
         method: "POST",
         body: formData,
       });
@@ -432,7 +293,7 @@ export default function Home() {
       setProcessingStep("transcribing");
 
       const transcribeResponse = await fetch(
-        `${apiBaseUrl}/api/jobs/${uploadData.job.job_id}/transcribe`,
+        apiUrl(`/api/jobs/${uploadData.job.job_id}/transcribe`),
         { method: "POST" },
       );
 
@@ -447,7 +308,7 @@ export default function Home() {
       setProcessingStep("summarizing");
 
       const summarizeResponse = await fetch(
-        `${apiBaseUrl}/api/jobs/${uploadData.job.job_id}/summarize`,
+        apiUrl(`/api/jobs/${uploadData.job.job_id}/summarize`),
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -462,6 +323,7 @@ export default function Home() {
       }
 
       setJob(summarizeData.job);
+      void fetchRecentJobs();
     } catch (error) {
       if (error instanceof TypeError) {
         setProcessError(
@@ -488,16 +350,11 @@ export default function Home() {
     setProcessingStep("summarizing");
 
     try {
-      const apiBaseUrl = getApiBaseUrl();
-
-      const response = await fetch(
-        `${apiBaseUrl}/api/jobs/${job.job_id}/summarize`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ summary_type: summaryType }),
-        },
-      );
+      const response = await fetch(apiUrl(`/api/jobs/${job.job_id}/summarize`), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ summary_type: summaryType }),
+      });
 
       const data: SummarizeResponse = await response.json();
 
@@ -533,8 +390,7 @@ export default function Home() {
     setIsDownloading(true);
 
     try {
-      const apiBaseUrl = getApiBaseUrl();
-      const url = `${apiBaseUrl}/api/jobs/${job.job_id}/download?format=${downloadFormat}`;
+      const url = apiUrl(`/api/jobs/${job.job_id}/download?format=${downloadFormat}`);
 
       const response = await fetch(url);
 
@@ -600,19 +456,35 @@ export default function Home() {
     }
   };
 
+  const fetchRecentJobs = async () => {
+    setRecentJobsLoading(true);
+
+    try {
+      const response = await fetch(apiUrl("/api/jobs?limit=10"));
+      if (!response.ok) {
+        return;
+      }
+
+      const data: JobsListResponse = await response.json();
+      setRecentJobs(data.jobs);
+    } catch {
+      // 목록 조회 실패는 메인 플로우를 막지 않는다.
+    } finally {
+      setRecentJobsLoading(false);
+    }
+  };
+
+  const handleSelectRecentJob = (jobId: string) => {
+    router.push(`/jobs/${jobId}`);
+  };
+
   const checkBackendHealth = async () => {
     setHealthLoading(true);
     setHealthError("");
     setHealth(null);
 
     try {
-      const apiBaseUrl = getApiBaseUrl();
-
-      if (!apiBaseUrl) {
-        throw new Error("백엔드 API 주소를 찾을 수 없습니다.");
-      }
-
-      const response = await fetch(`${apiBaseUrl}/health`);
+      const response = await fetch(apiUrl("/health"));
 
       if (!response.ok) {
         throw new Error(`API 요청 실패: ${response.status}`);
@@ -637,44 +509,43 @@ export default function Home() {
         <header className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
           <p className="text-sm font-semibold text-blue-600">AI_text_transfer</p>
           <h1 className="mt-2 text-2xl font-bold sm:text-3xl">
-            AI 음성 텍스트 변환 및 문서 생성
+            AI 음성·영상 텍스트 변환 및 문서 생성
           </h1>
           <p className="mt-3 max-w-3xl text-sm text-slate-600 sm:text-base">
-            음성 파일을 업로드하면 텍스트 변환, 요약, 결정사항, 할 일, 담당자 추출 후
-            문서로 다운로드할 수 있습니다.
+            음성·영상 파일을 업로드하면 텍스트 변환, 요약, 결정사항, 할 일, 담당자 추출 후
+            문서로 다운로드할 수 있습니다. 영상은 음성 트랙만 추출해 변환합니다.
           </p>
         </header>
 
         <div className="grid gap-6 lg:grid-cols-2">
           <section className="space-y-6">
             <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-              <h2 className="text-lg font-semibold">1. 음성 파일 선택</h2>
+              <h2 className="text-lg font-semibold">1. 음성·영상 파일 선택</h2>
               <p className="mt-1 text-sm text-slate-500">
-                mp3, wav, m4a 등 음성 파일을 선택하세요.
+                mp3, wav, m4a, mp4, mov, mkv 등 음성·영상 파일을 선택하세요.
               </p>
 
               <label
                 htmlFor="audio-file"
-                className="mt-4 flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 px-6 py-10 transition hover:border-blue-400 hover:bg-blue-50"
+                className="mt-4 flex cursor-pointer flex-col justify-center rounded-xl border-2 border-slate-300 bg-slate-50 px-6 py-5 transition hover:border-blue-400 hover:bg-blue-50"
               >
-                <span className="text-3xl">🎙️</span>
-                <span className="mt-3 text-sm font-medium text-slate-700">
-                  클릭하여 파일 선택
+                <span className="mt- text-sm font-medium text-slate-700">
+                  클릭하여 파일 선택🎙️
                 </span>
                 <input
                   id="audio-file"
                   type="file"
-                  accept=".flac,.m4a,.mp3,.mp4,.mpeg,.mpga,.oga,.ogg,.wav,.webm,audio/*"
+                  accept={UPLOAD_ACCEPT}
                   onChange={handleFileChange}
                   disabled={isRecording}
                   className="mt-4 block w-full cursor-pointer rounded-lg border border-gray-300 bg-white p-3 text-sm text-gray-700 disabled:cursor-not-allowed disabled:opacity-50"
                 />
               </label>
 
-              <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-4">
+              <div className="mt-4 flex cursor-pointer flex-col justify-center rounded-xl border-2 border-slate-300 bg-slate-50 px-6 py-5 transition hover:border-blue-400 hover:bg-blue-50">
                 <div className="flex items-center justify-between">
                   <span className="text-sm font-medium text-slate-700">
-                    또는 직접 녹음하기
+                    직접 녹음하기 🎤
                   </span>
                   {isRecording && (
                     <span className="flex items-center gap-2 text-sm font-semibold text-red-600">
@@ -689,7 +560,7 @@ export default function Home() {
                     <button
                       type="button"
                       onClick={handleStartRecording}
-                      disabled={isProcessing}
+                      disabled={isProcessing || !recordingAllowed}
                       className="w-full rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:bg-slate-300"
                     >
                       ● 녹음 시작
@@ -707,8 +578,16 @@ export default function Home() {
 
                 <p className="mt-2 text-xs text-slate-500">
                   녹음을 정지하면 아래에 녹음 파일이 준비됩니다. 이후 &apos;변환 시작&apos;을 누르세요.
-                  (마이크 녹음은 localhost 또는 https에서만 동작합니다.)
+                  {recordingAllowed
+                    ? " (LTE·외부에서는 ngrok 등 https 터널로 접속)"
+                    : " (지금 주소는 http라 녹음 불가 — MOBILE_USAGE.txt 참고)"}
                 </p>
+
+                {!recordingAllowed && (
+                  <p className="mt-2 rounded-lg bg-amber-50 p-2 text-xs text-amber-900">
+                    {getMicrophoneBlockedHelp()}
+                  </p>
+                )}
 
                 {recordError && (
                   <p className="mt-2 text-xs text-red-600">{recordError}</p>
@@ -971,6 +850,43 @@ export default function Home() {
             </div>
           </section>
         </div>
+
+        <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-lg font-semibold">최근 작업</h2>
+              <p className="mt-1 text-sm text-slate-500">
+                최근 10건입니다. 행을 클릭하면 상세 페이지에서 결과를 확인할 수 있습니다.
+              </p>
+            </div>
+            <div className="flex gap-2">
+              <Link
+                href="/jobs"
+                className="rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+              >
+                전체 이력 보기
+              </Link>
+              <button
+                type="button"
+                onClick={() => void fetchRecentJobs()}
+                disabled={recentJobsLoading}
+                className="rounded-md border border-slate-300 px-3 py-1.5 text-sm text-slate-600 transition hover:bg-slate-50 disabled:opacity-50"
+              >
+                {recentJobsLoading ? "불러오는 중..." : "새로고침"}
+              </button>
+            </div>
+          </div>
+
+          {recentJobs.length === 0 ? (
+            <p className="mt-4 text-sm text-slate-400">
+              {recentJobsLoading ? "작업 목록을 불러오는 중..." : "아직 저장된 작업이 없습니다."}
+            </p>
+          ) : (
+            <div className="mt-4">
+              <JobsTable jobs={recentJobs} onRowClick={handleSelectRecentJob} />
+            </div>
+          )}
+        </section>
 
         <footer className="rounded-xl border border-dashed border-slate-300 bg-white p-4 text-xs text-slate-500">
           <div className="flex flex-wrap items-center gap-3">

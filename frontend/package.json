@@ -5,8 +5,9 @@
   "scripts": {
     "dev": "next dev --webpack -H 0.0.0.0",
     "build": "next build --webpack",
-    "start": "next start",
-    "lint": "eslint"
+    "start": "next start --webpack -H 0.0.0.0 -p ${PORT:-3000}",
+    "lint": "eslint",
+    "screenshots": "node scripts/capture-screenshots.mjs"
   },
   "dependencies": {
     "next": "16.2.9",
@@ -20,6 +21,7 @@
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "16.2.9",
+    "playwright": "1.49.1",
     "tailwindcss": "^4",
     "typescript": "^5"
   }

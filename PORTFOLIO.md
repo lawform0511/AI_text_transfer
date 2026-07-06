@@ -50,11 +50,13 @@ AI가 **텍스트로 변환**하고 **요약·결정사항·할 일·담당자**
 - imageio-ffmpeg (오디오 포맷 변환·분할)
 - python-docx / python-pptx (문서 생성)
 - python-hwpx (HWPX 생성) / pyhwpx (HWP 변환, Windows·한글 필요)
+- **SQLite** (작업 이력) — [`docs/DATABASE.md`](docs/DATABASE.md), `GET /api/jobs`, `/jobs` UI
 
 **설계 특징**
 - AI API 키는 백엔드에만 두고 프론트에 노출하지 않음
 - OpenAI 호출은 표준 `urllib` 기반 클라이언트로 통일 (Windows 프록시·인코딩 문제 회피)
-- 작업(job)은 인메모리로 관리하되, 결과 파일을 디스크에 저장해 재시작 후에도 복원 가능
+- 작업(job)은 SQLite + `storage/` 파일; 서버 재시작 후 `load_job_from_disk()`로 복원 가능
+- **다운로드**는 Blob으로 사용자 PC에 저장 — 클릭마다 DB/서버에 문서 복제하지 않음
 
 ---
 
@@ -82,7 +84,25 @@ GET /api/jobs/{id}/download?format=docx|pptx|hwpx|hwp ─► 문서 생성·다�
         │  HWPX: OWPML 직접 생성 (한글 2014+)
 ```
 
-- 저장 위치: `storage/uploads`(원본), `storage/transcripts`(전사·화자대화), `storage/summaries`(요약 JSON), `storage/documents`(문서)
+- 저장 위치: `storage/uploads`(원본), `storage/transcripts`(전사·화자대화), `storage/summaries`(요약 JSON), `storage/documents`(문서 캐시), `storage/jobs.db`(SQLite)
+
+### 5-1. 데이터 저장 (SQLite)
+
+```
+[jobs]  변환 1건
+  source_type: file_upload | browser_record
+  status, summary_type, timestamps ...
+
+[job_artifacts]  종류당 1행 (다운로드 클릭마다 추가 X)
+  original_audio → uploads/
+  transcript, dialogue → 텍스트 + transcripts/
+  summary → JSON + summaries/
+  document_* → (선택) job당 형식별 1개 캐시
+
+[다운로드]  GET /download → FileResponse → 브라우저 → 사용자 PC
+```
+
+상세 스키마: [`docs/DATABASE.md`](docs/DATABASE.md)
 
 ---
 
@@ -109,14 +129,27 @@ GET /api/jobs/{id}/download?format=docx|pptx|hwpx|hwp ─► 문서 생성·다�
 - 원인: job이 인메모리라 서버 재시작 시 소실.
 - 해결: 메모리에 없으면 저장된 파일(전사/요약)로 **job을 복원**하는 폴백 추가. (DB 없이 견고성 확보)
 
-### 6-6. HWPX가 한글에서 "깨져 보이는" 문제
+### HWPX가 한글에서 "깨져 보이는" 문제
 - 증상: .hwpx를 열면 `PK... mimetype...` ZIP 원본이 텍스트로 표시됨.
 - 원인: 구버전 한글은 HWPX(OWPML) 가져오기 필터가 없음. 파일 자체는 진짜 한글 파일과 바이트 구조 동일.
 - 해결: 실무용 한글 문서는 **HWP(DOCX 경유 변환)** 또는 **DOCX** 권장. HWPX는 한글 2014+ 환경용.
 
 ---
 
-## 7. 성과 / 배운 점
+## 7. 화면 캡처
+
+| 화면 | 파일 |
+| --- | --- |
+| 메인 (변환하기) | ![메인 화면](docs/screenshots/01-home-full.png) |
+| 업로드·요약·진행 UI | ![업로드 영역](docs/screenshots/02-home-upload-section.png) |
+| 작업 이력 목록 | ![작업 이력](docs/screenshots/03-jobs-list.png) |
+
+캡처 재생성: [`docs/screenshots/README.md`](docs/screenshots/README.md)  
+데모 job 시드: `backend/scripts/seed_demo_job.py` → 상세 페이지(`04-job-detail-*.png`) 추가 캡처 가능
+
+---
+
+## 8. 성과 / 배운 점
 
 - 외부 AI API를 실제 서비스 흐름(업로드→변환→요약→문서화)에 통합하는 전 과정을 경험.
 - 실행 환경(Windows)에서만 발생하는 인코딩·프록시·파일 형식 문제를 **매직바이트 분석, 계층별 격리 테스트**로 원인 규명.
@@ -124,10 +157,9 @@ GET /api/jobs/{id}/download?format=docx|pptx|hwpx|hwp ─► 문서 생성·다�
 
 ---
 
-## 8. 향후 계획
+## 9. 향후 계획
 
-- 작업 이력 DB 저장 및 결과 목록 페이지
 - 실제 음성 기반 화자 구분(AssemblyAI/Deepgram) 도입 검토
 - 문서 템플릿 다양화 (팀/회사별 서식)
-- README·화면 캡처로 배포·데모 문서 완성
 - HWP 변환 UX (진행 표시, 한글 미설치 안내)
+- 작업 상세 화면 캡처 (데모 job 시드 후)

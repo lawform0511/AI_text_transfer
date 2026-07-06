@@ -16,12 +16,7 @@ __pycache__/
 .venv/
 venv/
 
-# Local storage
-storage/*
-!storage/.gitkeep
-
-# Templates keep allowed
-templates/*.tmp
+# Local storage (runtime data lives under backend/storage/)
 
 # Logs
 *.log
@@ -41,3 +36,11 @@ backend/storage/summaries/*
 !backend/storage/summaries/.gitkeep
 backend/storage/documents/*
 !backend/storage/documents/.gitkeep
+backend/storage/audio/*
+!backend/storage/audio/.gitkeep
+
+# SQLite (job history)
+backend/storage/*.db
+backend/storage/*.db-journal
+backend/storage/*.db-wal
+backend/storage/*.db-shm

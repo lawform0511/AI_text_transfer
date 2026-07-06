@@ -1,3 +1,5 @@
+from contextlib import asynccontextmanager
+
 import os
 import sys
 
@@ -10,20 +12,42 @@ if hasattr(sys.stderr, "reconfigure"):
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+
+from app.db import init_db
 from app.routers import upload, jobs, transcribe, summarize, documents
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    init_db()
+    yield
 
 
 app = FastAPI(
     title="AI_text_transfer API",
     description="음성 파일을 텍스트로 변환하고 요약 및 문서 생성을 처리하는 백엔드 API",
     version="0.1.0",
+    lifespan=lifespan,
 )
 
 # Next.js 프론트엔드와 통신하기 위한 CORS 설정
-# localhost + 사내망 IP(10.x, 192.168.x) 접속 허용
+# localhost + 사내망 IP + HTTPS 터널 + Render 접속 허용
 app.add_middleware(
     CORSMiddleware,
-    allow_origin_regex=r"https?://(localhost|127\.0\.0\.1|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+)(:\d+)?",
+    allow_origin_regex=(
+        r"https?://("
+        r"localhost|127\.0\.0\.1|"
+        r"10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+"
+        r")(:\d+)?|"
+        r"https://[a-zA-Z0-9-]+\.ngrok-free\.app|"
+        r"https://[a-zA-Z0-9-]+\.ngrok-free\.dev|"
+        r"https://[a-zA-Z0-9-]+\.ngrok\.io|"
+        r"https://[a-zA-Z0-9-]+\.trycloudflare\.com|"
+        r"https://[a-zA-Z0-9-]+\.devtunnels\.ms|"
+        r"https://[a-zA-Z0-9-]+\.loca\.lt|"
+        r"https://[a-zA-Z0-9-]+\.ts\.net|"
+        r"https://[a-zA-Z0-9-]+\.onrender\.com"
+    ),
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
