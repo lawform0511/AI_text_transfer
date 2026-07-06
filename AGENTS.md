@@ -39,7 +39,7 @@ AI_text_transfer는 음성 파일, 녹음 파일, 영상 파일 또는 화상회
 
 * 실시간 화상회의 연동
 * Zoom, Google Meet, Teams 직접 연동
-* HWP 완전 지원
+* HWP 완전 지원 (비Windows·한컴 미설치 환경)
 * 결제 시스템
 * 팀 권한 관리
 * 모바일 앱
@@ -50,6 +50,14 @@ AI_text_transfer는 음성 파일, 녹음 파일, 영상 파일 또는 화상회
 
 * frontend: 사용자가 보는 웹 화면
 * backend: 파일 업로드, 음성 변환, 요약, 문서 생성 처리
-* storage: 업로드 파일과 결과 파일 저장
-* templates: 문서 생성용 템플릿 보관
+* storage: 업로드·변환 결과 파일 (`backend/storage/` — uploads, transcripts, summaries, documents, audio)
+* database: SQLite 작업 이력 (`backend/storage/jobs.db`, 설계: `docs/DATABASE.md`)
+* deploy: Render (`render.yaml`, `docs/CLOUD_DEPLOY.md`)
 * docs: 프로젝트 기획 및 개발 문서 보관
+
+## Data / DB Rules (설계)
+
+* Job 1건 = 변환 1번. 입력은 `file_upload`(첨부) vs `browser_record`(앱 녹음)로 구분한다.
+* 변환 산출물(transcript, summary 등)은 DB에 **종류당 1행**만 유지한다.
+* **다운로드**는 사용자 PC 로컬 저장만 한다. 클릭마다 DB/서버에 문서를 중복 저장하지 않는다.
+* 큰 바이너리(음성·문서)는 `backend/storage/`에 두고, DB에는 경로·텍스트·메타만 둔다.
