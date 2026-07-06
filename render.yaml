@@ -28,8 +28,15 @@ services:
     envVars:
       - key: NODE_VERSION
         value: "20"
+      # Render: frontend·backend 모두 HTTPS → API 직접 호출 (대용량 업로드·프록시 500 방지)
+      - key: NEXT_PUBLIC_API_BASE_URL
+        fromService:
+          type: web
+          name: ai-text-transfer-api
+          property: url
       - key: NEXT_PUBLIC_USE_API_PROXY
-        value: "true"
+        value: "false"
+      # Route Handler 프록시(/health 등)용 — ngrok 로컬 테스트 시 true로 바꿀 수 있음
       - key: BACKEND_URL
         fromService:
           type: web

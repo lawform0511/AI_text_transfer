@@ -71,13 +71,12 @@ git push origin main
 
 | 변수 | 값 |
 | --- | --- |
-| `BACKEND_URL` | backend **전체 URL** (예: `https://ai-text-transfer-api.onrender.com`) |
-| `NEXT_PUBLIC_USE_API_PROXY` | `true` |
+| `NEXT_PUBLIC_API_BASE_URL` | `https://ai-text-transfer-api.onrender.com` (backend **전체 URL**) |
+| `NEXT_PUBLIC_USE_API_PROXY` | `false` |
+| `BACKEND_URL` | backend와 동일 (프록시 `/health` 테스트용) |
 
-Blueprint가 hostname만 넣었으면 **`https://` 포함 전체 URL**로 수정.
-
-수정 후 **Manual Deploy → Deploy latest commit** (재배포).  
-Route Handler가 **런타임**에 `BACKEND_URL`을 읽으므로, env만 바꿨다면 **재시작(재배포)** 만 하면 됩니다.
+> Render는 frontend·backend **둘 다 HTTPS**라 프록시 없이 backend에 **직접** 호출합니다.  
+> `NEXT_PUBLIC_*` 변경 후 **반드시 재배포**(빌드)해야 브라우저에 반영됩니다.
 
 ---
 

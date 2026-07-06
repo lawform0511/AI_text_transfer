@@ -7,7 +7,6 @@ const TUNNEL_HOST_SUFFIXES = [
   ".devtunnels.ms",
   ".loca.lt",
   ".ts.net",
-  ".onrender.com",
 ];
 
 function isTunnelHostname(hostname: string): boolean {
