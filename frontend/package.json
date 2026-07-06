@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "next dev --webpack -H 0.0.0.0",
     "build": "next build --webpack",
-    "start": "next start --webpack -H 0.0.0.0 -p ${PORT:-3000}",
+    "start": "next start",
     "lint": "eslint",
     "screenshots": "node scripts/capture-screenshots.mjs"
   },

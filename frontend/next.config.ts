@@ -15,7 +15,6 @@ function normalizeBackendUrl(raw: string): string {
 const backendUrl = normalizeBackendUrl(rawBackendUrl);
 
 const nextConfig = {
-  output: "standalone",
   async rewrites() {
     return [
       {
