@@ -512,7 +512,7 @@ export default function Home() {
     <main className="min-h-screen bg-slate-100 px-4 py-8 text-slate-900 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-7xl space-y-6">
         <header className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-          <p className="text-sm font-semibold text-blue-600">AI_text_transfer</p>
+          {/* <p className="text-sm font-semibold text-blue-600">AI_text_transfer</p> */}
           <h1 className="mt-2 text-2xl font-bold sm:text-3xl">
             AI 음성·영상 텍스트 변환 및 문서 생성
           </h1>
