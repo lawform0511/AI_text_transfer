@@ -32,3 +32,15 @@ export function recordingMimeToExtension(mime: string): string {
   if (mime.includes("mpeg")) return "mp3";
   return "webm";
 }
+
+export function formatRecordingSeconds(total: number): string {
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  const mm = String(m).padStart(2, "0");
+  const ss = String(s).padStart(2, "0");
+  if (h > 0) {
+    return `${h}:${mm}:${ss}`;
+  }
+  return `${mm}:${ss}`;
+}

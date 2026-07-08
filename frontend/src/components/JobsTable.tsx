@@ -4,7 +4,11 @@ import { useRouter } from "next/navigation";
 
 import JobStatusBadge from "@/components/JobStatusBadge";
 import { SOURCE_TYPE_LABELS } from "@/lib/constants";
-import { formatDateTime, formatRecordingDuration } from "@/lib/format";
+import {
+  formatDateTimeShort,
+  formatRecordingDuration,
+  stripFileExtension,
+} from "@/lib/format";
 import type { JobListItem } from "@/lib/types";
 
 type JobsTableProps = {
@@ -39,31 +43,28 @@ export default function JobsTable({ jobs, onRowClick }: JobsTableProps) {
               className="w-full rounded-xl border border-slate-200 bg-slate-50 p-4 text-left transition active:bg-white"
             >
               <div className="flex items-start justify-between gap-3">
-                <p className="min-w-0 flex-1 break-all text-sm font-semibold leading-snug text-slate-900">
-                  {item.original_filename}
+                <p className="min-w-0 flex-1 truncate text-sm font-semibold leading-snug text-slate-900">
+                  {stripFileExtension(item.original_filename)}
                 </p>
                 <JobStatusBadge status={item.status} />
               </div>
-              <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 text-xs">
-                <div>
-                  <dt className="text-slate-400">입력</dt>
-                  <dd className="mt-0.5 font-medium text-slate-700">
-                    {SOURCE_TYPE_LABELS[item.source_type]}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-slate-400">녹음 길이</dt>
-                  <dd className="mt-0.5 font-medium text-slate-700">
-                    {formatRecordingDuration(item.recording_duration_sec)}
-                  </dd>
-                </div>
-                <div className="col-span-2">
-                  <dt className="text-slate-400">생성 시각</dt>
-                  <dd className="mt-0.5 font-medium text-slate-700">
-                    {formatDateTime(item.created_at)}
-                  </dd>
-                </div>
-              </dl>
+              <p className="mt-3 flex flex-wrap items-center gap-x-2 text-xs text-slate-500">
+                <span className="whitespace-nowrap font-medium text-slate-700">
+                  {SOURCE_TYPE_LABELS[item.source_type]}
+                </span>
+                <span aria-hidden className="text-slate-300">
+                  ·
+                </span>
+                <span className="whitespace-nowrap font-medium text-slate-700">
+                  {formatRecordingDuration(item.recording_duration_sec)}
+                </span>
+                <span aria-hidden className="text-slate-300">
+                  ·
+                </span>
+                <span className="whitespace-nowrap font-medium text-slate-700">
+                  {formatDateTimeShort(item.created_at)}
+                </span>
+              </p>
             </button>
           </li>
         ))}
@@ -89,7 +90,7 @@ export default function JobsTable({ jobs, onRowClick }: JobsTableProps) {
                 className="cursor-pointer border-b border-slate-100 transition hover:bg-slate-50"
               >
                 <td className="max-w-[240px] truncate px-3 py-3 font-medium text-slate-800">
-                  {item.original_filename}
+                  {stripFileExtension(item.original_filename)}
                 </td>
                 <td className="whitespace-nowrap px-3 py-3 text-slate-600">
                   {SOURCE_TYPE_LABELS[item.source_type]}
@@ -101,7 +102,7 @@ export default function JobsTable({ jobs, onRowClick }: JobsTableProps) {
                   {formatRecordingDuration(item.recording_duration_sec)}
                 </td>
                 <td className="whitespace-nowrap px-3 py-3 text-slate-500">
-                  {formatDateTime(item.created_at)}
+                  {formatDateTimeShort(item.created_at)}
                 </td>
               </tr>
             ))}

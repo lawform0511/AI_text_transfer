@@ -2,16 +2,9 @@
 
 포트폴리오·README용 스크린샷은 `docs/screenshots/`에 저장합니다.
 
-## 빠른 캡처 (Windows + Edge)
+## Playwright (권장)
 
 프론트(3000)와 백엔드(8000)가 실행 중일 때:
-
-```powershell
-cd frontend
-powershell -ExecutionPolicy Bypass -File scripts/capture-screenshots.ps1
-```
-
-## Playwright (선택)
 
 ```powershell
 cd frontend
@@ -19,6 +12,8 @@ npm install
 npx playwright install chromium
 npm run screenshots
 ```
+
+스크립트: `frontend/scripts/capture-screenshots.mjs`
 
 ## 캡처 전 체크
 

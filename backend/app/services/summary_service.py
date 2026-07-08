@@ -3,9 +3,11 @@ from typing import Any
 
 from app.services.openai_client import get_chat_model, post_json
 
+from app.services.legal_scenario_service import generate_legal_scenario_summary
+
 SummaryType = str
 
-ALLOWED_SUMMARY_TYPES = {"basic", "meeting", "decision", "presentation"}
+ALLOWED_SUMMARY_TYPES = {"basic", "meeting", "decision", "presentation", "legal_scenario"}
 
 SUMMARY_INSTRUCTIONS: dict[SummaryType, str] = {
     "basic": (
@@ -87,6 +89,9 @@ def _parse_summary_content(content: str) -> dict[str, Any]:
 def generate_summary(transcript: str, summary_type: SummaryType) -> dict[str, Any]:
     if summary_type not in ALLOWED_SUMMARY_TYPES:
         raise ValueError(f"Unsupported summary type: {summary_type}")
+
+    if summary_type == "legal_scenario":
+        return generate_legal_scenario_summary(transcript)
 
     if not transcript.strip():
         raise ValueError("Transcript is empty.")

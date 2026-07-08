@@ -14,7 +14,10 @@ router = APIRouter(prefix="/api/jobs", tags=["Summary"])
 
 
 class SummarizeRequest(BaseModel):
-    summary_type: str = Field(default="basic", description="basic | meeting | decision | presentation")
+    summary_type: str = Field(
+        default="basic",
+        description="basic | meeting | decision | presentation | legal_scenario",
+    )
 
 
 @router.post("/{job_id}/summarize")
@@ -32,7 +35,7 @@ def summarize_job(job_id: str, body: SummarizeRequest):
     if body.summary_type not in ALLOWED_SUMMARY_TYPES:
         raise HTTPException(
             status_code=400,
-            detail="Unsupported summary type. Use basic, meeting, decision, or presentation.",
+            detail="Unsupported summary type. Use basic, meeting, decision, presentation, or legal_scenario.",
         )
 
     try:
@@ -48,6 +51,7 @@ def summarize_job(job_id: str, body: SummarizeRequest):
             tasks=summary_result["tasks"],
             assignees=summary_result["assignees"],
             summary_model=summary_result["model"],
+            legal_scenario=summary_result.get("legal_scenario"),
         )
 
         if not updated_job:

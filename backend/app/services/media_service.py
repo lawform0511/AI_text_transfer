@@ -1,7 +1,7 @@
 from pathlib import Path
 
 from app.services.audio_converter import extract_audio_to_storage
-from app.services.job_store import get_job, save_job_extracted_audio
+from app.services.job_store import save_job_extracted_audio
 
 
 def ensure_transcription_source(job: dict) -> str:
@@ -31,10 +31,3 @@ def ensure_transcription_source(job: dict) -> str:
         return updated.get("extracted_audio_path") or str(output)
 
     return str(output)
-
-
-def ensure_transcription_source_by_id(job_id: str) -> str:
-    job = get_job(job_id)
-    if not job:
-        raise ValueError("작업 정보를 찾을 수 없습니다.")
-    return ensure_transcription_source(job)

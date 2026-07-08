@@ -1,7 +1,7 @@
 from contextlib import contextmanager
 from pathlib import Path
 
-from sqlalchemy import create_engine, event
+from sqlalchemy import create_engine, event, text
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.db.models import Base
@@ -26,9 +26,29 @@ def _set_sqlite_pragma(dbapi_connection, _connection_record) -> None:
 SessionLocal = sessionmaker(bind=engine, autocommit=False, autoflush=False)
 
 
+def _migrate_meeting_segments() -> None:
+    """SQLite 기존 DB에 Phase D 컬럼 추가."""
+    columns = {
+        "approved_summary_json": "TEXT",
+        "review_notes": "TEXT",
+        "approved_at": "TEXT",
+        "sent_at": "TEXT",
+    }
+    with engine.connect() as conn:
+        existing = {
+            row[1]
+            for row in conn.execute(text("PRAGMA table_info(meeting_segments)")).fetchall()
+        }
+        for name, col_type in columns.items():
+            if name not in existing:
+                conn.execute(text(f"ALTER TABLE meeting_segments ADD COLUMN {name} {col_type}"))
+        conn.commit()
+
+
 def init_db() -> None:
     DB_PATH.parent.mkdir(parents=True, exist_ok=True)
     Base.metadata.create_all(bind=engine)
+    _migrate_meeting_segments()
 
 
 @contextmanager

@@ -79,8 +79,8 @@ export default function JobsPage() {
             <div>
               <h1 className="text-2xl font-bold">작업 이력</h1>
               <p className="mt-2 mb-4 text-sm text-slate-600">
-                저장된 변환 작업 목록입니다. 행을 클릭하면 상세 결과를
-                확인할 수 있습니다.
+                작업 목록입니다.<br/>
+                행을 클릭하면 상세 결과를 확인할 수 있습니다.
               </p>
               <Link
               href="/"
@@ -97,10 +97,10 @@ export default function JobsPage() {
             <div className="flex flex-wrap gap-2">
               {(
                 [
-                  { value: "all", label: "전체" },
-                  { value: "file_upload", label: SOURCE_TYPE_LABELS.file_upload },
-                  { value: "video_upload", label: SOURCE_TYPE_LABELS.video_upload },
-                  { value: "browser_record", label: SOURCE_TYPE_LABELS.browser_record },
+                  { value: "all", label: "전체"},
+                  { value: "file_upload", label: SOURCE_TYPE_LABELS.file_upload},
+                  { value: "video_upload", label: SOURCE_TYPE_LABELS.video_upload},
+                  { value: "browser_record", label: SOURCE_TYPE_LABELS.browser_record},
                 ] as const
               ).map((option) => (
                 <button

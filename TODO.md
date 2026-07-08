@@ -5,8 +5,7 @@
 * [v] AI_text_transfer 프로젝트 폴더 생성
 * [v] Git 초기화
 * [v] docs 폴더 생성
-* [v] templates 폴더 생성
-* [v] storage 폴더 생성
+* [v] storage 폴더 생성 (`backend/storage/`)
 * [v] README.md 생성 및 작성
 * [v] TODO.md 생성 및 작성
 * [v] DEVELOPMENT_LOG.md 생성 및 작성
@@ -168,3 +167,13 @@ npm run dev
 * [ ] Render Disk (유료) 또는 DB·스토리지 개선
 * [ ] 백그라운드 작업 큐 (긴 전사 타임아웃)
 * [ ] 사용자 인증 (선택)
+
+## Phase 11. 법률 시나리오 · 관제 (설계)
+
+→ [`docs/ROADMAP_LEGAL_CONTROL.md`](docs/ROADMAP_LEGAL_CONTROL.md) — Phase A~E 단계별 로드맵
+
+* [v] Phase A — `legal_scenario` 추측 요약 (정확성 검증·면책·문서)
+* [v] Phase B — Session/Segment (30분 구간·구간 종료 업로드, `docs/reports/phase-b.md`)
+* [v] Phase C — `/admin` 관제 대시보드 (`docs/reports/phase-c.md`)
+* [v] Phase D — 검수·편집·발송 (`docs/reports/phase-d.md`)
+* [ ] Phase E — 인증·감사·프로덕션

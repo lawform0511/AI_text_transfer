@@ -4,12 +4,18 @@ import { useState } from "react";
 
 import {
   DOWNLOAD_OPTIONS,
-  PREVIEW_SECTIONS,
+  LEGAL_DISCLAIMER,
   READY_DOWNLOAD_FORMATS,
   SUMMARY_OPTIONS,
 } from "@/lib/constants";
 import { apiUrl, parseApiError } from "@/lib/api";
-import { getPreviewText, sectionHasContent } from "@/lib/job-preview";
+import {
+  getPreviewSectionClassName,
+  getPreviewSections,
+  getPreviewText,
+  isLegalScenarioJob,
+  sectionHasContent,
+} from "@/lib/job-preview";
 import type { DownloadFormat, Job, SummaryType, SummarizeResponse } from "@/lib/types";
 
 type JobResultPanelProps = {
@@ -133,6 +139,12 @@ export default function JobResultPanel({ job, onJobUpdated }: JobResultPanelProp
     <div className="space-y-6">
       {job.status === "completed" && job.transcript && (
         <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+          {isLegalScenarioJob(job) && (
+            <div className="mb-4 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
+              {LEGAL_DISCLAIMER}
+            </div>
+          )}
+
           <h2 className="text-lg font-semibold">요약 방식 변경</h2>
           <p className="mt-1 text-sm text-slate-500">
             전사를 다시 하지 않고 요약 방식만 바꿔 재생성합니다.
@@ -185,16 +197,21 @@ export default function JobResultPanel({ job, onJobUpdated }: JobResultPanelProp
 
       <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
         <h2 className="text-lg font-semibold">결과 미리보기</h2>
+        <p className="mt-1 text-sm text-slate-500">
+          {isLegalScenarioJob(job)
+            ? "확인된 사실(녹색)·추측 시나리오(보라)·면책(노랑)을 구분해 검토하세요."
+            : "각 섹션을 복사해 다른 문서에 붙여넣을 수 있습니다."}
+        </p>
 
         <div className="mt-4 space-y-4">
-          {PREVIEW_SECTIONS.map((section) => {
+          {getPreviewSections(job).map((section) => {
             const previewText = getPreviewText(section.id, job);
             const hasContent = sectionHasContent(section.id, job);
 
             return (
               <div
                 key={section.id}
-                className="rounded-xl border border-slate-200 bg-slate-50 p-4"
+                className={`rounded-xl border p-4 ${getPreviewSectionClassName(section.id)}`}
               >
                 <div className="flex items-center justify-between gap-2">
                   <h3 className="text-sm font-semibold text-slate-800">
