@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 
 import JobResultPanel from "@/components/JobResultPanel";
 import { fetchDelivery } from "@/lib/deliveries-api";
+import { formatDateTimeShort } from "@/lib/format";
 import type { Job } from "@/lib/types";
 
 export default function ResultDetailPage() {
@@ -52,7 +53,9 @@ export default function ResultDetailPage() {
               <h1 className="mt-2 text-xl font-bold">
                 {meta.session_title} · 구간 #{meta.seq}
               </h1>
-              <p className="mt-1 text-sm text-emerald-800">검수·발송 완료 — {meta.sent_at}</p>
+              <p className="mt-1 text-sm text-emerald-800">
+                검수·발송 완료 — {formatDateTimeShort(meta.sent_at)}
+              </p>
             </>
           )}
         </header>

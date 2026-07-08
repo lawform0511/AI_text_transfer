@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import { fetchSessions } from "@/lib/session-api";
+import { formatDateTimeShort } from "@/lib/format";
 import {
   formatSliceDurationLabel,
   SEGMENT_SLICE_MINUTES,
@@ -77,7 +78,7 @@ export default function SessionsPage() {
                   </div>
                   <p className="mt-1 text-xs text-slate-500">
                     {SESSION_TYPE_LABELS[session.session_type]} · 구간 {session.segment_count}개 ·{" "}
-                    {session.created_at}
+                    {formatDateTimeShort(session.created_at)}
                   </p>
                 </Link>
               </li>

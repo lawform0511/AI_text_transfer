@@ -29,8 +29,7 @@ ALLOWED_STATUSES = {
 SOURCE_TYPES = {"file_upload", "browser_record", "video_upload"}
 
 
-def _now_iso() -> str:
-    return datetime.now().isoformat(timespec="seconds")
+from app.services.time_util import now_iso as _now_iso
 
 
 def _artifact_map(artifacts: list[JobArtifact]) -> dict[str, JobArtifact]:

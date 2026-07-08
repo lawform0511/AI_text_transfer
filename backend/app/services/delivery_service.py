@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-from datetime import datetime
 from typing import Any
 
 from sqlalchemy import select
@@ -15,8 +14,7 @@ from app.services.job_store import get_job, job_to_dict, save_job_approved_deliv
 from app.services.review_workflow import REVIEW_STATUS_LABELS, validate_review_transition
 
 
-def _now_iso() -> str:
-    return datetime.now().isoformat(timespec="seconds")
+from app.services.time_util import now_iso as _now_iso
 
 
 def _segment_dict(segment: MeetingSegment, *, include_job: bool = False) -> dict[str, Any]:

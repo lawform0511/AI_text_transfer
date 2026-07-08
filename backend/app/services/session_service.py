@@ -18,8 +18,7 @@ SESSION_TYPES = {"general_meeting", "legal_meeting"}
 END_REASONS = {"manual", "auto_30min", "session_end"}
 
 
-def _now_iso() -> str:
-    return datetime.now().isoformat(timespec="seconds")
+from app.services.time_util import now_iso as _now_iso, now_kst_label
 
 
 def _segment_to_dict(segment: MeetingSegment, job: dict[str, Any] | None = None) -> dict[str, Any]:
@@ -77,7 +76,7 @@ def create_meeting_session(
 
     session_id = uuid4().hex
     now = _now_iso()
-    normalized_title = title.strip() or f"녹음 세션 {now[:16]}"
+    normalized_title = title.strip() or f"녹음 세션 {now_kst_label()}"
 
     with get_db() as db:
         session = MeetingSession(

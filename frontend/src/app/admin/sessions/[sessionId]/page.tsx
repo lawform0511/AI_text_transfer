@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { fetchAdminSession, type AdminSession } from "@/lib/admin-api";
+import { formatDateTimeRange } from "@/lib/format";
 import { formatRecordingSeconds } from "@/lib/recording";
 
 export default function AdminSessionPage() {
@@ -70,7 +71,7 @@ export default function AdminSessionPage() {
                       </span>
                     </div>
                     <p className="mt-1 text-xs text-neutral-500">
-                      {segment.started_at ?? "?"} → {segment.ended_at}
+                      {formatDateTimeRange(segment.started_at, segment.ended_at)}
                     </p>
                     <p className="mt-1 text-xs">
                       job: {segment.job_id} · status: {segment.job_status ?? "-"} · transcript:{" "}
