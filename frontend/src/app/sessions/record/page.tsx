@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 
 import {
   completeSession,
@@ -28,7 +28,17 @@ import {
 
 type Phase = "setup" | "recording" | "completed";
 
-export default function SessionRecordPage() {
+function SessionRecordFallback() {
+  return (
+    <main className="min-h-screen bg-slate-100 px-4 py-8 text-slate-900">
+      <div className="mx-auto max-w-2xl">
+        <p className="text-sm text-slate-500">세션 녹음 화면을 불러오는 중...</p>
+      </div>
+    </main>
+  );
+}
+
+function SessionRecordContent() {
   const searchParams = useSearchParams();
   const resumeSessionId = searchParams.get("sessionId");
 
@@ -479,5 +489,13 @@ export default function SessionRecordPage() {
         )}
       </div>
     </main>
+  );
+}
+
+export default function SessionRecordPage() {
+  return (
+    <Suspense fallback={<SessionRecordFallback />}>
+      <SessionRecordContent />
+    </Suspense>
   );
 }
