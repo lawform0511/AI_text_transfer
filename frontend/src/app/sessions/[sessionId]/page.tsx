@@ -7,7 +7,7 @@ import { useEffect, useState } from "react";
 import { fetchSession } from "@/lib/session-api";
 import { formatRecordingSeconds } from "@/lib/recording";
 import {
-  END_REASON_LABELS,
+  segmentEndReasonLabel,
   SESSION_STATUS_LABELS,
   SESSION_TYPE_LABELS,
   type MeetingSession,
@@ -82,7 +82,7 @@ export default function SessionDetailPage() {
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <p className="font-medium">구간 #{segment.seq}</p>
                       <span className="text-xs text-slate-500">
-                        {END_REASON_LABELS[segment.end_reason]}
+                        {segmentEndReasonLabel(segment.end_reason, session.segment_slice_minutes)}
                       </span>
                     </div>
                     <p className="mt-1 text-xs text-slate-500">

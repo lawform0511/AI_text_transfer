@@ -1,4 +1,5 @@
 import { apiUrl, parseApiError } from "@/lib/api";
+import { SEGMENT_SLICE_MINUTES } from "@/lib/sessions";
 import type {
   MeetingSession,
   MeetingSessionType,
@@ -16,7 +17,7 @@ export async function createSession(
     body: JSON.stringify({
       title,
       session_type: sessionType,
-      segment_slice_minutes: 30,
+      segment_slice_minutes: SEGMENT_SLICE_MINUTES,
     }),
   });
 

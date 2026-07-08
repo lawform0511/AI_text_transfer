@@ -5,6 +5,8 @@ import { useEffect, useState } from "react";
 
 import { fetchSessions } from "@/lib/session-api";
 import {
+  formatSliceDurationLabel,
+  SEGMENT_SLICE_MINUTES,
   SESSION_STATUS_LABELS,
   SESSION_TYPE_LABELS,
   type MeetingSession,
@@ -36,7 +38,7 @@ export default function SessionsPage() {
             <div>
               <h1 className="text-2xl font-bold">녹음 세션</h1>
               <p className="mt-2 text-sm text-slate-600">
-                30분 단위로 녹음·업로드합니다.
+                {formatSliceDurationLabel(SEGMENT_SLICE_MINUTES)} 단위로 녹음·업로드합니다.
                 {/* 각 구간은 별도 Job으로 변환할 수 있습니다. */}
               </p>
             </div>

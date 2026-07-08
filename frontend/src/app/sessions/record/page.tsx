@@ -18,8 +18,9 @@ import {
   recordingMimeToExtension,
 } from "@/lib/recording";
 import {
-  END_REASON_LABELS,
-  SEGMENT_SLICE_SECONDS,
+  formatSliceDurationLabel,
+  SEGMENT_SLICE_MINUTES,
+  segmentEndReasonLabel,
   SESSION_TYPE_LABELS,
   type MeetingSession,
   type MeetingSessionType,
@@ -225,7 +226,7 @@ function SessionRecordContent() {
         });
 
         const updated = await refreshSession(session.session_id);
-        setStatusMessage(`구간 ${result.seq} 업로드 완료 (${END_REASON_LABELS[endReason]})`);
+        setStatusMessage(`구간 ${result.seq} 업로드 완료 (${segmentEndReasonLabel(endReason, session?.segment_slice_minutes)})`);
 
         if (continueRecording && updated.status === "recording") {
           segmentStartedAtRef.current = null;
@@ -243,11 +244,14 @@ function SessionRecordContent() {
     [session, uploading, refreshSession],
   );
 
+  const sliceMinutes = session?.segment_slice_minutes ?? SEGMENT_SLICE_MINUTES;
+  const sliceSeconds = sliceMinutes * 60;
+
   useEffect(() => {
     if (
       !isRecording ||
       uploading ||
-      segmentSeconds < SEGMENT_SLICE_SECONDS ||
+      segmentSeconds < sliceSeconds ||
       autoSplitLockRef.current
     ) {
       return;
@@ -255,7 +259,7 @@ function SessionRecordContent() {
 
     autoSplitLockRef.current = true;
     void handleEndSegment("auto_30min", true);
-  }, [segmentSeconds, isRecording, uploading, handleEndSegment]);
+  }, [segmentSeconds, isRecording, uploading, handleEndSegment, sliceSeconds]);
 
   const handleStartRecording = async () => {
     try {
@@ -294,8 +298,8 @@ function SessionRecordContent() {
     }
   };
 
-  const sliceRemaining = Math.max(0, SEGMENT_SLICE_SECONDS - segmentSeconds);
-  const sliceProgress = Math.min(100, (segmentSeconds / SEGMENT_SLICE_SECONDS) * 100);
+  const sliceRemaining = Math.max(0, sliceSeconds - segmentSeconds);
+  const sliceProgress = Math.min(100, (segmentSeconds / sliceSeconds) * 100);
 
   return (
     <main className="min-h-screen bg-slate-100 px-4 py-8 text-slate-900 sm:px-6 lg:px-8">
@@ -305,7 +309,7 @@ function SessionRecordContent() {
             <div>
               <h1 className="text-2xl font-bold">세션 녹음</h1>
               <p className="mt-2 text-sm text-slate-600">
-                30분 구간마다 자동 또는 수동으로 업로드합니다. 
+                {formatSliceDurationLabel(sliceMinutes)} 구간마다 자동 또는 수동으로 업로드합니다.
                 {/* 구간 종료 시에만 서버로 전송합니다. */}
               </p>
             </div>
@@ -384,7 +388,7 @@ function SessionRecordContent() {
                   </p>
                 </div>
                 <div className="text-right text-xs text-slate-500">
-                  <p>30분 자동 분할까지</p>
+                  <p>{formatSliceDurationLabel(sliceMinutes)} 자동 분할까지</p>
                   <p className="font-mono text-sm text-slate-700">
                     {formatRecordingSeconds(sliceRemaining)}
                   </p>
@@ -448,7 +452,7 @@ function SessionRecordContent() {
                         className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm"
                       >
                         <span>
-                          #{segment.seq} · {END_REASON_LABELS[segment.end_reason]} ·{" "}
+                          #{segment.seq} · {segmentEndReasonLabel(segment.end_reason, sliceMinutes)} ·{" "}
                           {segment.recording_duration_sec != null
                             ? formatRecordingSeconds(segment.recording_duration_sec)
                             : "-"}
