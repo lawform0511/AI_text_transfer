@@ -5,6 +5,8 @@ import { usePathname } from "next/navigation";
 
 const NAV_ITEMS = [
   { href: "/", label: "변환하기" },
+  { href: "/sessions", label: "세션 녹음" },
+  { href: "/results", label: "받은 결과" },
   { href: "/jobs", label: "작업 이력" },
 ] as const;
 

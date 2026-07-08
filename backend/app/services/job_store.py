@@ -7,7 +7,7 @@ from uuid import uuid4
 from sqlalchemy import func, select
 from sqlalchemy.orm import joinedload
 
-from app.db.models import Job, JobArtifact
+from app.db.models import Job, JobArtifact, MeetingSegment
 from app.db.session import get_db
 
 JobStatus = str
@@ -46,6 +46,7 @@ def job_to_dict(job: Job) -> dict[str, Any]:
     transcript_a = kinds.get("transcript")
     dialogue_a = kinds.get("dialogue")
     summary_a = kinds.get("summary")
+    approved_a = kinds.get("approved_delivery")
 
     summary_data: dict[str, Any] = {}
     if summary_a and summary_a.content_json:
@@ -53,6 +54,13 @@ def job_to_dict(job: Job) -> dict[str, Any]:
             summary_data = json.loads(summary_a.content_json)
         except json.JSONDecodeError:
             summary_data = {}
+
+    approved_data: dict[str, Any] = {}
+    if approved_a and approved_a.content_json:
+        try:
+            approved_data = json.loads(approved_a.content_json)
+        except json.JSONDecodeError:
+            approved_data = {}
 
     saved_path = audio.storage_path if audio else None
     saved_filename = Path(saved_path).name if saved_path else None
@@ -84,9 +92,12 @@ def job_to_dict(job: Job) -> dict[str, Any]:
         "decisions": summary_data.get("decisions", []),
         "tasks": summary_data.get("tasks", []),
         "assignees": summary_data.get("assignees", []),
+        "legal_scenario": summary_data.get("legal_scenario"),
         "summary_path": summary_a.storage_path if summary_a else None,
         "summary_completed_at": job.summary_completed_at,
         "summary_model": job.summary_model,
+        "approved_delivery": approved_data or None,
+        "delivered_at": approved_a.created_at if approved_a else None,
     }
 
 
@@ -220,13 +231,64 @@ def save_job_extracted_audio(job_id: str, storage_path: str) -> dict[str, Any] |
         return job_to_dict(job)
 
 
+def _overlay_approved_delivery(data: dict[str, Any]) -> dict[str, Any]:
+    approved = data.get("approved_delivery") or {}
+    if not approved:
+        return data
+
+    data["summary_type"] = approved.get("summary_type") or data.get("summary_type")
+    data["summary"] = approved.get("summary")
+    data["decisions"] = approved.get("decisions") or []
+    data["tasks"] = approved.get("tasks") or []
+    data["assignees"] = approved.get("assignees") or []
+    data["legal_scenario"] = approved.get("legal_scenario")
+    data["is_delivered"] = True
+    data["delivery_status"] = "sent"
+    return data
+
+
+def _mask_pending_delivery(data: dict[str, Any], review_status: str) -> dict[str, Any]:
+    data["delivery_status"] = review_status
+    data["delivery_blocked"] = True
+    data["is_delivered"] = False
+    data["summary"] = None
+    data["decisions"] = []
+    data["tasks"] = []
+    data["assignees"] = []
+    data["legal_scenario"] = None
+    return data
+
+
+def _apply_segment_delivery_policy(data: dict[str, Any], job_id: str) -> dict[str, Any]:
+    with get_db() as session:
+        segment = session.scalar(select(MeetingSegment).where(MeetingSegment.job_id == job_id))
+        if not segment:
+            return data
+
+        data["segment_id"] = segment.id
+        data["segment_review_status"] = segment.review_status
+
+        if segment.review_status == "sent":
+            data["segment_id"] = segment.id
+            return _overlay_approved_delivery(data)
+
+        if data.get("summary") or data.get("legal_scenario"):
+            return _mask_pending_delivery(data, segment.review_status)
+
+        return data
+
+
 def get_job(job_id: str) -> dict[str, Any] | None:
     with get_db() as session:
         job = _fetch_job(session, job_id)
         if job:
-            return job_to_dict(job)
+            data = job_to_dict(job)
+            return _apply_segment_delivery_policy(data, job_id)
 
-    return load_job_from_disk(job_id)
+    loaded = load_job_from_disk(job_id)
+    if loaded:
+        return _apply_segment_delivery_policy(loaded, job_id)
+    return None
 
 
 def list_jobs(
@@ -436,6 +498,7 @@ def save_job_summary(
     tasks: list[str],
     assignees: list[str],
     summary_model: str,
+    legal_scenario: dict[str, Any] | None = None,
 ) -> dict[str, Any] | None:
     with get_db() as session:
         job = _fetch_job(session, job_id)
@@ -446,7 +509,7 @@ def save_job_summary(
         SUMMARY_DIR.mkdir(parents=True, exist_ok=True)
         summary_path = SUMMARY_DIR / f"{job_id}.json"
 
-        summary_payload = {
+        summary_payload: dict[str, Any] = {
             "summary_type": summary_type,
             "summary": summary,
             "decisions": decisions,
@@ -455,6 +518,8 @@ def save_job_summary(
             "model": summary_model,
             "created_at": now,
         }
+        if legal_scenario is not None:
+            summary_payload["legal_scenario"] = legal_scenario
         summary_json = json.dumps(summary_payload, ensure_ascii=False, indent=2)
         summary_path.write_text(summary_json, encoding="utf-8")
 
@@ -474,5 +539,34 @@ def save_job_summary(
             mime_type="application/json",
         )
 
+        session.refresh(job, attribute_names=["artifacts"])
+        return job_to_dict(job)
+
+
+def save_job_approved_delivery(
+    job_id: str,
+    *,
+    delivery_payload: dict[str, Any],
+    sent_at: str,
+) -> dict[str, Any] | None:
+    with get_db() as session:
+        job = _fetch_job(session, job_id)
+        if not job:
+            return None
+
+        payload = {
+            **delivery_payload,
+            "sent_at": sent_at,
+        }
+        content_json = json.dumps(payload, ensure_ascii=False, indent=2)
+
+        _upsert_artifact(
+            session,
+            job,
+            artifact_kind="approved_delivery",
+            content_json=content_json,
+            mime_type="application/json",
+        )
+        job.updated_at = sent_at
         session.refresh(job, attribute_names=["artifacts"])
         return job_to_dict(job)

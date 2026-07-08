@@ -11,6 +11,7 @@ from app.services.document_service import (
     KOREAN_FONT,
     build_document,
     build_document_text_blocks,
+    build_legal_document_text_blocks,
 )
 
 # hwpx 라이브러리가 출력하는 fallback 경고 로그를 잠재운다.
@@ -71,7 +72,11 @@ def build_hwpx(job: dict[str, Any]) -> Path:
         font=KOREAN_FONT, size=FONT_SIZE, color=BODY_COLOR, bold=True
     )
 
-    blocks = build_document_text_blocks(job)
+    blocks = (
+        build_legal_document_text_blocks(job)
+        if job.get("summary_type") == "legal_scenario" and job.get("legal_scenario")
+        else build_document_text_blocks(job)
+    )
 
     for index, (text, is_bold, justify) in enumerate(blocks):
         document.add_paragraph(

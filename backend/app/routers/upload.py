@@ -4,16 +4,15 @@ from uuid import uuid4
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 
 from app.services.job_store import SOURCE_TYPES, create_job
-from app.services.transcription_service import SUPPORTED_UPLOAD_FORMATS, SUPPORTED_VIDEO_FORMATS
+from app.services.transcription_service import SUPPORTED_VIDEO_FORMATS
+from app.services.upload_config import (
+    ALLOWED_EXTENSIONS,
+    MAX_FILE_SIZE,
+    SUPPORTED_LABEL,
+    UPLOAD_DIR,
+)
 
 router = APIRouter(prefix="/api", tags=["upload"])
-
-BASE_DIR = Path(__file__).resolve().parents[2]
-UPLOAD_DIR = BASE_DIR / "storage" / "uploads"
-
-ALLOWED_EXTENSIONS = set(SUPPORTED_UPLOAD_FORMATS.keys())
-SUPPORTED_LABEL = ", ".join(sorted(fmt.lstrip(".") for fmt in ALLOWED_EXTENSIONS))
-MAX_FILE_SIZE = 200 * 1024 * 1024  # 200MB
 
 
 def _resolve_source_type(form_source_type: str, file_extension: str) -> str:

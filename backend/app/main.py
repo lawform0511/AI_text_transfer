@@ -14,7 +14,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.db import init_db
-from app.routers import upload, jobs, transcribe, summarize, documents
+from app.routers import upload, jobs, transcribe, summarize, documents, sessions, admin, deliveries
 
 
 @asynccontextmanager
@@ -53,6 +53,9 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+app.include_router(admin.router)
+app.include_router(deliveries.router)
+app.include_router(sessions.router)
 app.include_router(upload.router)
 app.include_router(jobs.router)
 app.include_router(transcribe.router)

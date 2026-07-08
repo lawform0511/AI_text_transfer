@@ -44,11 +44,6 @@ export function getApiBaseUrl(): string {
   return "http://localhost:8000";
 }
 
-/** Render·터널 — Next.js rewrite로 같은 출처 /api 호출 */
-export function usesSameOriginApiProxy(): boolean {
-  return getApiBaseUrl() === "";
-}
-
 /** API 경로. base가 ""이면 `/api/...` (프록시 모드) */
 export function apiUrl(path: string): string {
   const base = getApiBaseUrl();

@@ -1,5 +1,71 @@
 # Development Log
 
+## 2026-07-07 (프로젝트 청소)
+
+### 작업
+
+- 미사용 코드 제거: `document_service._add_dialogue`, `media_service.ensure_transcription_source_by_id`, `session_service` dead constants, `api.ts` `usesSameOriginApiProxy`
+- 업로드 설정 공통화: `upload_config.py` ← `upload.py` / `sessions.py`
+- 통합 테스트: `scripts/test_integration.py` (`--phase bc|d|all`), 기존 `test_phase_*.py`는 래퍼 유지
+- Phase 보고서 → `docs/reports/phase-{b,c,d}.md` 이동 및 참조 갱신
+- `backend/storage/{uploads,transcripts,summaries,documents}/.gitkeep` 추가
+- 스크린샷 README에서 삭제된 `capture-screenshots.ps1` 참조 제거
+
+---
+
+## 2026-07-07 (Phase D — 검수·발송)
+
+### 작업
+
+- 검수 전이 규칙 `review_workflow.py`
+- `delivery_service.py` — 초안 편집·발송·`/api/deliveries`
+- Job `delivery_blocked` / `approved_delivery` artifact
+- 프론트: `/admin` 편집기·발송, `/results` 받은 결과
+- `scripts/test_integration.py` (Phase D 포함) 통합 테스트
+- [`docs/reports/phase-d.md`](docs/reports/phase-d.md)
+
+---
+
+## 2026-07-07 (Phase C — 관제 대시보드)
+
+### 작업
+
+- `/api/admin/*` — 세션·구간 목록/상세, 검수 상태, 오디오 스트리밍
+- 프론트 `/admin` — 목록·타임라인·구간 상세 (기본 UI)
+- `legal_scenario_service.py` — 상담기록형 스키마·문체·근거 규칙 구체화
+- 루트 보고서 [`docs/reports/phase-c.md`](docs/reports/phase-c.md)
+
+→ [`docs/ROADMAP_LEGAL_CONTROL.md`](docs/ROADMAP_LEGAL_CONTROL.md)
+
+---
+
+## 2026-07-07 (Phase B — 세션·30분 구간)
+
+### 작업
+
+- `MeetingSession`, `MeetingSegment` DB 모델 + `session_service.py`
+- API: `POST/GET /api/sessions`, 구간 업로드, 세션 종료
+- 프론트: `/sessions`, `/sessions/record`, `/sessions/[id]`, 네비 「세션 녹음」
+- 30분 자동 분할 + 구간 종료 시 업로드 (청크 방식은 추후)
+- 보고서 [`docs/reports/phase-b.md`](docs/reports/phase-b.md)
+
+→ [`docs/ROADMAP_LEGAL_CONTROL.md`](docs/ROADMAP_LEGAL_CONTROL.md)
+
+---
+
+## 2026-07-07 (Phase A — 법률 시나리오 요약)
+
+### 작업
+
+- `legal_scenario` 요약 타입 추가 (`legal_scenario_service.py`)
+- 전사 인용 필수·인용 불일치 경고·temperature 0.1
+- 면책 UI + DOCX/PPTX/HWPX 법률 전용 서식
+- 프론트: 사실/추측/면책 섹션 분리 미리보기
+
+→ [`docs/ROADMAP_LEGAL_CONTROL.md`](docs/ROADMAP_LEGAL_CONTROL.md)
+
+---
+
 ## 2026-07-06 (Render 전환)
 
 ### 진행 단계
@@ -320,7 +386,7 @@ Phase 2에서는 메인 화면, 파일 업로드 UI, 요약 방식 선택 UI, �
 ### 화면 캡처 (2026-07-03)
 
 - `docs/screenshots/` — 메인·업로드 UI·작업 이력 캡처 저장.
-- `frontend/scripts/capture-screenshots.mjs` (Playwright + 시스템 Edge), `capture-screenshots.ps1` (Edge CLI).
+- `frontend/scripts/capture-screenshots.mjs` (Playwright + 시스템 Edge).
 - `backend/scripts/seed_demo_job.py` — 상세 페이지 캡처용 데모 job.
 - **주의:** `jobs.db`를 IDE에서 텍스트로 열면 DB 손상 → API hang/500.
 

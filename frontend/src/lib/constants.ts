@@ -25,7 +25,36 @@ export const SUMMARY_OPTIONS: {
     label: "발표자료 형식",
     description: "슬라이드에 적합한 구조로 정리합니다.",
   },
+  {
+    value: "legal_scenario",
+    label: "추측 요약 (법률 시나리오)",
+    description:
+      "전사 근거·가능 시나리오를 분리해 정리합니다. 법률 자문이 아닌 AI 초안입니다.",
+  },
 ];
+
+export const LEGAL_DISCLAIMER =
+  "본 결과는 AI가 생성한 법률 시나리오 초안이며, 법률 자문·소송 전략을 대체하지 않습니다. 반드시 전문가 검토가 필요합니다.";
+
+export const LEGAL_PREVIEW_SECTIONS = [
+  { id: "legalDisclaimer", title: "면책" },
+  { id: "legalWarnings", title: "정확성 검토 필요" },
+  { id: "legalHeader", title: "0. 문서 헤더" },
+  { id: "legalOverview", title: "1. 사건/상담 개요" },
+  { id: "legalTimeline", title: "2. 사실관계 타임라인" },
+  { id: "legalFacts", title: "3. 확인된 사실 (전사 근거)" },
+  { id: "legalClaims", title: "4. 주장·입장" },
+  { id: "legalDisputed", title: "5. 미확인·분쟁" },
+  { id: "legalIssues", title: "6. 법적 쟁점" },
+  { id: "legalScenarios", title: "7. 가능 시나리오 (추측)" },
+  { id: "legalRisks", title: "8. 리스크·주의" },
+  { id: "legalQuestions", title: "9. 추가 확인 질문" },
+  { id: "legalDocuments", title: "10. 필요 자료" },
+  { id: "legalTasks", title: "11. 후속 조치" },
+  { id: "summary", title: "12. 요약" },
+  { id: "dialogue", title: "화자별 대화 (AI 추정)" },
+  { id: "fullText", title: "전체 전사" },
+] as const;
 
 export const DOWNLOAD_OPTIONS: {
   value: DownloadFormat;

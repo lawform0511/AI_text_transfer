@@ -96,6 +96,34 @@ export default function JobDetailPage() {
           </div>
         )}
 
+        {job?.delivery_blocked && (
+          <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+            <p className="font-semibold">검수·발송 대기 중</p>
+            <p className="mt-1">
+              이 구간은 세션 녹음 Job입니다. AI 요약·시나리오는 관제 검수 후 발송되면{" "}
+              <Link href="/results" className="font-medium text-amber-800 underline">
+                받은 결과
+              </Link>
+              에서 확인할 수 있습니다. (현재 상태: {job.delivery_status ?? job.segment_review_status})
+            </p>
+          </div>
+        )}
+
+        {job?.is_delivered && (
+          <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900">
+            검수·발송 완료 — {job.delivered_at ?? ""}
+            {job.segment_id && (
+              <>
+                {" "}
+                ·{" "}
+                <Link href={`/results/${job.segment_id}`} className="font-medium underline">
+                  발송 결과 보기
+                </Link>
+              </>
+            )}
+          </div>
+        )}
+
         {job && (
           <>
             <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">

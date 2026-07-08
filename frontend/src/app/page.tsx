@@ -8,13 +8,18 @@ import JobsTable from "@/components/JobsTable";
 import { apiUrl, getApiBaseUrl, parseApiError } from "@/lib/api";
 import {
   DOWNLOAD_OPTIONS,
-  PREVIEW_SECTIONS,
+  LEGAL_DISCLAIMER,
   PROGRESS_STEPS,
   READY_DOWNLOAD_FORMATS,
   SUMMARY_OPTIONS,
 } from "@/lib/constants";
 import { formatDuration } from "@/lib/format";
-import { getPreviewText } from "@/lib/job-preview";
+import {
+  getPreviewSectionClassName,
+  getPreviewSections,
+  getPreviewText,
+  sectionHasContent,
+} from "@/lib/job-preview";
 import { inferSourceTypeFromFile, UPLOAD_ACCEPT } from "@/lib/media";
 import {
   canUseMicrophoneRecording,
@@ -642,6 +647,12 @@ export default function Home() {
                     </span>
                   </label>
                 ))}
+
+                {summaryType === "legal_scenario" && (
+                  <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
+                    {LEGAL_DISCLAIMER}
+                  </div>
+                )}
               </div>
 
               {job && job.transcript && (
@@ -768,25 +779,20 @@ export default function Home() {
             <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
               <h2 className="text-lg font-semibold">결과 미리보기</h2>
               <p className="mt-1 text-sm text-slate-500">
-                텍스트 변환 결과와 AI 요약 결과가 아래에 표시됩니다.
+                {job?.summary_type === "legal_scenario"
+                  ? "법률 시나리오는 확인된 사실·추측·면책을 구분해 표시합니다."
+                  : "텍스트 변환 결과와 AI 요약 결과가 아래에 표시됩니다."}
               </p>
 
               <div className="mt-4 space-y-4">
-                {PREVIEW_SECTIONS.map((section) => {
+                {getPreviewSections(job).map((section) => {
                   const previewText = getPreviewText(section.id, job);
-                  const hasContent =
-                    !!job &&
-                    ((section.id === "dialogue" && !!job.dialogue) ||
-                      (section.id === "fullText" && !!job.transcript) ||
-                      (section.id === "summary" && !!job.summary) ||
-                      (section.id === "decisions" && job.decisions.length > 0) ||
-                      (section.id === "tasks" && job.tasks.length > 0) ||
-                      (section.id === "assignees" && job.assignees.length > 0));
+                  const hasContent = !!job && sectionHasContent(section.id, job);
 
                   return (
                   <div
                     key={section.id}
-                    className="rounded-xl border border-slate-200 bg-slate-50 p-4"
+                    className={`rounded-xl border p-4 ${getPreviewSectionClassName(section.id)}`}
                   >
                     <div className="flex items-center justify-between gap-2">
                       <h3 className="text-sm font-semibold text-slate-800">
