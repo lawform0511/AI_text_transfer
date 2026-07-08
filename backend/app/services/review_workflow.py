@@ -10,7 +10,7 @@ REVIEW_STATUS_LABELS = {
 }
 
 REVIEW_TRANSITIONS: dict[str, set[str]] = {
-    "pending": {"in_review"},
+    "pending": {"in_review", "approved"},
     "in_review": {"pending", "approved"},
     "approved": {"in_review", "sent"},
     "sent": set(),
