@@ -21,6 +21,28 @@ export function formatDateTime(iso: string): string {
   return date.toLocaleString("ko-KR");
 }
 
+/** 목록용: 연도·초 없이 MM-DD HH:mm */
+export function formatDateTimeShort(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) {
+    return iso;
+  }
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  const hours = String(date.getHours()).padStart(2, "0");
+  const minutes = String(date.getMinutes()).padStart(2, "0");
+  return `${month}-${day} ${hours}:${minutes}`;
+}
+
+export function stripFileExtension(filename: string): string {
+  const trimmed = filename.trim();
+  const lastDot = trimmed.lastIndexOf(".");
+  if (lastDot <= 0) {
+    return trimmed;
+  }
+  return trimmed.slice(0, lastDot);
+}
+
 export function formatFileSize(bytes: number): string {
   if (bytes < 1024) {
     return `${bytes} B`;

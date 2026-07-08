@@ -27,7 +27,7 @@ export const SUMMARY_OPTIONS: {
   },
   {
     value: "legal_scenario",
-    label: "추측 요약 (법률 시나리오)",
+    label: "예측 법률 시나리오",
     description:
       "전사 근거·가능 시나리오를 분리해 정리합니다. 법률 자문이 아닌 AI 초안입니다.",
   },

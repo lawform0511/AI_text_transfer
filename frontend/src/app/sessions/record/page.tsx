@@ -175,7 +175,7 @@ export default function SessionRecordPage() {
       const created = await createSession(title, sessionType);
       setSession(created);
       setPhase("recording");
-      setStatusMessage("세션이 시작되었습니다. 녹음 시작을 눌러주세요.");
+      setStatusMessage("녹음 시작을 눌러주세요.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "세션 시작 실패");
     }
@@ -295,8 +295,8 @@ export default function SessionRecordPage() {
             <div>
               <h1 className="text-2xl font-bold">세션 녹음</h1>
               <p className="mt-2 text-sm text-slate-600">
-                30분 구간마다 자동 또는 수동으로 업로드합니다. 구간 종료 시에만 서버로
-                전송합니다.
+                30분 구간마다 자동 또는 수동으로 업로드합니다. 
+                {/* 구간 종료 시에만 서버로 전송합니다. */}
               </p>
             </div>
             <Link
@@ -323,17 +323,17 @@ export default function SessionRecordPage() {
         {phase === "setup" && (
           <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
             <label className="block text-sm font-medium text-slate-700">
-              세션 제목
+              제목
               <input
                 type="text"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="예: 7월 7일 법률 상담"
+                placeholder="예: O월 O일 법률 상담"
                 className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
               />
             </label>
             <label className="block text-sm font-medium text-slate-700">
-              세션 유형
+              유형
               <select
                 value={sessionType}
                 onChange={(e) => setSessionType(e.target.value as MeetingSessionType)}
@@ -360,9 +360,9 @@ export default function SessionRecordPage() {
           <section className="space-y-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
             <div>
               <p className="text-lg font-semibold">{session.title}</p>
-              <p className="text-xs text-slate-500">
+              {/* <p className="text-xs text-slate-500">
                 세션 ID: {session.session_id} · 업로드된 구간 {session.segment_count}개
-              </p>
+              </p> */}
             </div>
 
             <div className="rounded-xl bg-slate-50 p-4">
@@ -388,12 +388,12 @@ export default function SessionRecordPage() {
               </div>
             </div>
 
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-col gap-2 items-center">
               {!isRecording && !uploading && (
                 <button
                   type="button"
                   onClick={() => void handleStartRecording()}
-                  className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700"
+                  className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 w-1/2"
                 >
                   ● 녹음 시작
                 </button>
@@ -412,7 +412,7 @@ export default function SessionRecordPage() {
                 type="button"
                 disabled={uploading}
                 onClick={() => void handleEndSession()}
-                className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 w-1/2"
               >
                 세션 종료
               </button>

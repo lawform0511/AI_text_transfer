@@ -36,8 +36,8 @@ export default function SessionsPage() {
             <div>
               <h1 className="text-2xl font-bold">녹음 세션</h1>
               <p className="mt-2 text-sm text-slate-600">
-                30분 구간(Segment) 단위로 녹음·업로드합니다. 각 구간은 별도 Job으로
-                변환할 수 있습니다.
+                30분 단위로 녹음·업로드합니다.
+                {/* 각 구간은 별도 Job으로 변환할 수 있습니다. */}
               </p>
             </div>
             <Link
@@ -47,9 +47,9 @@ export default function SessionsPage() {
               새 세션 녹음
             </Link>
           </div>
-          <p className="mt-3 text-xs text-slate-500">
+          {/* <p className="mt-3 text-xs text-slate-500">
             상세 설명: <code className="rounded bg-slate-100 px-1">docs/reports/phase-b.md</code>
-          </p>
+          </p> */}
         </header>
 
         <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
