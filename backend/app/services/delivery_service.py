@@ -12,7 +12,7 @@ from sqlalchemy.orm import joinedload
 from app.db.models import Job, MeetingSegment, MeetingSession
 from app.db.session import get_db
 from app.services.job_store import get_job, job_to_dict, save_job_approved_delivery
-from app.services.review_workflow import REVIEW_STATUS_LABELS, validate_review_transition
+from app.services.review_workflow import REVIEW_STATUS_LABELS
 
 
 def _now_iso() -> str:
@@ -42,18 +42,6 @@ def _fetch_segment(db, segment_id: str) -> MeetingSegment | None:
         .options(joinedload(MeetingSegment.job).joinedload(Job.artifacts))
         .where(MeetingSegment.id == segment_id)
     )
-
-
-def get_segment_by_job_id(job_id: str) -> dict[str, Any] | None:
-    with get_db() as db:
-        segment = db.scalar(
-            select(MeetingSegment)
-            .options(joinedload(MeetingSegment.job).joinedload(Job.artifacts))
-            .where(MeetingSegment.job_id == job_id)
-        )
-        if not segment:
-            return None
-        return _segment_dict(segment, include_job=False)
 
 
 def _build_draft_from_job(job: dict[str, Any]) -> dict[str, Any]:
@@ -126,31 +114,6 @@ def save_segment_draft(
         session = db.scalar(select(MeetingSession).where(MeetingSession.id == segment.session_id))
         if session:
             session.updated_at = _now_iso()
-
-        db.flush()
-        return _segment_dict(segment, include_job=True)
-
-
-def transition_review_status(segment_id: str, target_status: str) -> dict[str, Any] | None:
-    with get_db() as db:
-        segment = _fetch_segment(db, segment_id)
-        if not segment:
-            return None
-
-        validate_review_transition(segment.review_status, target_status)
-
-        now = _now_iso()
-        segment.review_status = target_status
-
-        if target_status == "approved":
-            segment.approved_at = now
-        elif target_status != "sent":
-            if target_status in {"pending", "in_review"}:
-                segment.approved_at = None
-
-        session = db.scalar(select(MeetingSession).where(MeetingSession.id == segment.session_id))
-        if session:
-            session.updated_at = now
 
         db.flush()
         return _segment_dict(segment, include_job=True)

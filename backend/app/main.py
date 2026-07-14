@@ -10,11 +10,13 @@ if hasattr(sys.stdout, "reconfigure"):
 if hasattr(sys.stderr, "reconfigure"):
     sys.stderr.reconfigure(encoding="utf-8")
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.db import init_db
-from app.routers import upload, jobs, transcribe, summarize, documents, sessions, admin, deliveries
+from app.routers import upload, jobs, transcribe, summarize, documents, sessions, admin, deliveries, extract
 
 
 @asynccontextmanager
@@ -59,8 +61,25 @@ app.include_router(sessions.router)
 app.include_router(upload.router)
 app.include_router(jobs.router)
 app.include_router(transcribe.router)
+app.include_router(extract.router)
 app.include_router(summarize.router)
 app.include_router(documents.router)
+
+
+@app.exception_handler(Exception)
+async def unhandled_exception_handler(_request: Request, exc: Exception):
+    """uvicorn 기본 plain-text 500 대신 JSON detail 반환."""
+    if isinstance(exc, (HTTPException, StarletteHTTPException)):
+        return JSONResponse(
+            status_code=exc.status_code,
+            content={"detail": exc.detail},
+        )
+
+    return JSONResponse(
+        status_code=500,
+        content={"detail": str(exc) or "Internal Server Error"},
+    )
+
 
 @app.get("/")
 def read_root():

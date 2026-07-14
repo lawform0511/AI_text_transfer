@@ -1,0 +1,31 @@
+{
+  "colors": {
+    "olive": "#5F6F52",
+    "olive_dark": "#4A5640",
+    "olive_light": "#8A9A7B",
+    "olive_muted": "#E8EDE4",
+    "gray_900": "#2D2D2D",
+    "gray_700": "#4A4A4A",
+    "gray_500": "#6B7280",
+    "gray_100": "#F3F4F6",
+    "gray_50": "#F9FAFB",
+    "white": "#FFFFFF"
+  },
+  "fonts": {
+    "korean": "맑은 고딕"
+  },
+  "assets": {
+    "logo": "logo.png",
+    "title_watermark": "title-watermark.png",
+    "toc_sidebar": "toc-sidebar.png"
+  },
+  "decorations": {
+    "title_corner_circle": true,
+    "section_accent_bar": true,
+    "footer_bar": true
+  },
+  "limits": {
+    "bullets_per_slide": 5,
+    "lines_per_textbox": 6
+  }
+}

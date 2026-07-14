@@ -40,6 +40,8 @@ backend/storage/documents/*
 !backend/storage/documents/.gitkeep
 backend/storage/audio/*
 !backend/storage/audio/.gitkeep
+backend/storage/tessdata/*
+!backend/storage/tessdata/.gitkeep
 
 # SQLite (job history)
 backend/storage/*.db

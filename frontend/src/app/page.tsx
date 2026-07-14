@@ -5,8 +5,9 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 import JobsTable from "@/components/JobsTable";
-import { apiUrl, getApiBaseUrl, parseApiError } from "@/lib/api";
+import { apiDirectUrl, apiUrl, getApiBaseUrl, parseApiError, pollJobUntil, readJsonResponse } from "@/lib/api";
 import {
+  DOWNLOAD_LOADING_LABELS,
   DOWNLOAD_OPTIONS,
   LEGAL_DISCLAIMER,
   PROGRESS_STEPS,
@@ -20,7 +21,7 @@ import {
   getPreviewText,
   sectionHasContent,
 } from "@/lib/job-preview";
-import { inferSourceTypeFromFile, UPLOAD_ACCEPT } from "@/lib/media";
+import { inferSourceTypeFromFile, UPLOAD_ACCEPT, classifySelectedFiles, MAX_DOCUMENT_FILES, type InputKind } from "@/lib/media";
 import {
   canUseMicrophoneRecording,
   getMicrophoneBlockedHelp,
@@ -42,11 +43,11 @@ import type {
 } from "@/lib/types";
 
 function getActiveProgressIndex(
-  selectedFile: File | null,
+  hasSelectedFiles: boolean,
   job: Job | null,
   processingStep: ProcessingStep,
 ): number {
-  if (!selectedFile && !job) {
+  if (!hasSelectedFiles && !job) {
     return 0;
   }
 
@@ -63,8 +64,6 @@ function getActiveProgressIndex(
       return processingStep === "summarizing" ? 3 : 3;
     case "summarizing":
       return 3;
-    case "generating_documents":
-      return 4;
     case "completed":
       return 5;
     case "failed":
@@ -74,13 +73,18 @@ function getActiveProgressIndex(
   }
 }
 
-function getProcessingLabel(processingStep: ProcessingStep): string {
+function getProcessingLabel(
+  processingStep: ProcessingStep,
+  inputKind: InputKind | null,
+): string {
   if (processingStep === "uploading") {
     return "업로드 중...";
   }
 
   if (processingStep === "transcribing") {
-    return "텍스트 변환 중...";
+    return inputKind === "document"
+      ? "텍스트 추출 중... (스캔 PDF OCR은 수 분 걸릴 수 있습니다)"
+      : "음성·영상 텍스트 변환 중... (긴 파일은 수 분 걸릴 수 있습니다)";
   }
 
   if (processingStep === "summarizing") {
@@ -94,7 +98,8 @@ function getProcessingLabel(processingStep: ProcessingStep): string {
 
 export default function Home() {
   const router = useRouter();
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
+  const [inputKind, setInputKind] = useState<InputKind | null>(null);
   const [job, setJob] = useState<Job | null>(null);
   const [processingStep, setProcessingStep] = useState<ProcessingStep>("idle");
   const [processError, setProcessError] = useState("");
@@ -128,7 +133,9 @@ export default function Home() {
   const recordingAllowed = canUseMicrophoneRecording();
 
   const isProcessing = processingStep !== "idle";
-  const activeProgressIndex = getActiveProgressIndex(selectedFile, job, processingStep);
+  const hasSelectedFiles = selectedFiles.length > 0;
+  const activeProgressIndex = getActiveProgressIndex(hasSelectedFiles, job, processingStep);
+  const selectedFile = selectedFiles[0] ?? null;
 
   const stopRecordingTimer = () => {
     if (timerRef.current) {
@@ -195,7 +202,8 @@ export default function Home() {
         streamRef.current = null;
 
         setFileSource("browser_record");
-        setSelectedFile(recordedFile);
+        setInputKind("media");
+        setSelectedFiles([recordedFile]);
         setJob(null);
         setProcessError("");
         setProcessingStep("idle");
@@ -235,7 +243,7 @@ export default function Home() {
   };
 
   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
+    const fileList = event.target.files ? Array.from(event.target.files) : [];
 
     setProcessError("");
     setJob(null);
@@ -243,16 +251,48 @@ export default function Home() {
     setDownloadMessage("");
     setDownloadError("");
 
-    if (!file) {
-      setSelectedFile(null);
+    if (fileList.length === 0) {
+      setSelectedFiles([]);
+      setInputKind(null);
       setFileSource(null);
       lastRecordingDurationRef.current = null;
       return;
     }
 
-    setFileSource(inferSourceTypeFromFile(file));
-    lastRecordingDurationRef.current = null;
-    setSelectedFile(file);
+    const classified = classifySelectedFiles(fileList);
+
+    if (classified.kind === "mixed") {
+      setSelectedFiles([]);
+      setInputKind(null);
+      setFileSource(null);
+      setProcessError("음성·영상과 문서(PDF·DOCX)는 함께 선택할 수 없습니다.");
+      event.target.value = "";
+      return;
+    }
+
+    if (classified.kind === "document") {
+      if (classified.files.length > MAX_DOCUMENT_FILES) {
+        setSelectedFiles([]);
+        setInputKind(null);
+        setFileSource(null);
+        setProcessError(`문서는 최대 ${MAX_DOCUMENT_FILES}개까지 선택할 수 있습니다.`);
+        event.target.value = "";
+        return;
+      }
+
+      setInputKind("document");
+      setFileSource("document_upload");
+      setSelectedFiles(classified.files);
+      lastRecordingDurationRef.current = null;
+      return;
+    }
+
+    if (classified.kind === "media") {
+      setInputKind("media");
+      setFileSource(inferSourceTypeFromFile(classified.files[0]));
+      setSelectedFiles(classified.files);
+      lastRecordingDurationRef.current = null;
+    }
   };
 
   const handleStartConversion = async () => {
@@ -261,59 +301,123 @@ export default function Home() {
     setDownloadMessage("");
     setDownloadError("");
 
-    if (!selectedFile) {
+    if (selectedFiles.length === 0) {
       setProcessError("업로드할 파일을 먼저 선택해주세요.");
       return;
-    }
-
-    const formData = new FormData();
-    formData.append("file", selectedFile);
-    formData.append("source_type", fileSource ?? "file_upload");
-    if (
-      (fileSource ?? "file_upload") === "browser_record" &&
-      lastRecordingDurationRef.current != null
-    ) {
-      formData.append(
-        "recording_duration_sec",
-        String(lastRecordingDurationRef.current),
-      );
     }
 
     try {
       setProcessingStep("uploading");
 
-      const uploadResponse = await fetch(apiUrl("/api/upload"), {
-        method: "POST",
-        body: formData,
-      });
+      let uploadData: UploadResponse;
 
-      const uploadData: UploadResponse = await uploadResponse.json();
+      if (inputKind === "document") {
+        const formData = new FormData();
+        for (const file of selectedFiles) {
+          formData.append("files", file);
+        }
 
-      if (!uploadResponse.ok) {
-        throw new Error(parseApiError(uploadData, "파일 업로드에 실패했습니다."));
+        const uploadResponse = await fetch(apiUrl("/api/upload/documents"), {
+          method: "POST",
+          body: formData,
+        });
+
+        const uploadResult = await readJsonResponse<UploadResponse>(
+          uploadResponse,
+          "문서 업로드에 실패했습니다.",
+        );
+        if (!uploadResult.ok) {
+          throw new Error(uploadResult.errorMessage ?? "문서 업로드에 실패했습니다.");
+        }
+        uploadData = uploadResult.data;
+      } else {
+        const formData = new FormData();
+        formData.append("file", selectedFiles[0]);
+        formData.append("source_type", fileSource ?? "file_upload");
+        if (
+          (fileSource ?? "file_upload") === "browser_record" &&
+          lastRecordingDurationRef.current != null
+        ) {
+          formData.append(
+            "recording_duration_sec",
+            String(lastRecordingDurationRef.current),
+          );
+        }
+
+        const uploadResponse = await fetch(apiUrl("/api/upload"), {
+          method: "POST",
+          body: formData,
+        });
+
+        const uploadResult = await readJsonResponse<UploadResponse>(
+          uploadResponse,
+          "파일 업로드에 실패했습니다.",
+        );
+        if (!uploadResult.ok) {
+          throw new Error(uploadResult.errorMessage ?? "파일 업로드에 실패했습니다.");
+        }
+        uploadData = uploadResult.data;
       }
 
       setJob(uploadData.job);
 
       setProcessingStep("transcribing");
 
-      const transcribeResponse = await fetch(
-        apiUrl(`/api/jobs/${uploadData.job.job_id}/transcribe`),
-        { method: "POST" },
+      const textStepUrl = apiDirectUrl(
+        inputKind === "document"
+          ? `/api/jobs/${uploadData.job.job_id}/extract`
+          : `/api/jobs/${uploadData.job.job_id}/transcribe`,
       );
 
-      const transcribeData: TranscribeResponse = await transcribeResponse.json();
+      const textStepResponse = await fetch(textStepUrl, { method: "POST" });
+      const textStepResult = await readJsonResponse<TranscribeResponse>(
+        textStepResponse,
+        inputKind === "document"
+          ? "문서 텍스트 추출에 실패했습니다."
+          : "텍스트 변환에 실패했습니다.",
+      );
 
-      if (!transcribeResponse.ok) {
-        throw new Error(parseApiError(transcribeData, "텍스트 변환에 실패했습니다."));
+      if (!textStepResult.ok) {
+        throw new Error(
+          textStepResult.errorMessage ??
+            (inputKind === "document"
+              ? "문서 텍스트 추출에 실패했습니다."
+              : "텍스트 변환에 실패했습니다."),
+        );
       }
 
-      setJob(transcribeData.job);
+      setJob(textStepResult.data.job);
+
+      const needsTextPolling =
+        textStepResult.data.accepted !== false &&
+        (textStepResult.data.accepted || textStepResult.data.job.status === "transcribing");
+
+      if (needsTextPolling) {
+        const pollMessages =
+          inputKind === "document"
+            ? {
+                failureMessage: "문서 텍스트 추출에 실패했습니다.",
+                timeoutMessage:
+                  "문서 텍스트 추출 시간이 초과되었습니다. 스캔 PDF OCR은 수 분 걸릴 수 있습니다.",
+              }
+            : {
+                failureMessage: "음성·영상 텍스트 변환에 실패했습니다.",
+                timeoutMessage:
+                  "음성·영상 변환 시간이 초과되었습니다. 긴 파일은 수 분 걸릴 수 있습니다.",
+              };
+
+        const completedJob = await pollJobUntil<Job>(uploadData.job.job_id, {
+          targetStatuses: ["transcribed", "completed", "summarizing"],
+          onProgress: (progressJob) => setJob(progressJob),
+          ...pollMessages,
+        });
+        setJob(completedJob);
+      }
 
       setProcessingStep("summarizing");
 
       const summarizeResponse = await fetch(
-        apiUrl(`/api/jobs/${uploadData.job.job_id}/summarize`),
+        apiDirectUrl(`/api/jobs/${uploadData.job.job_id}/summarize`),
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -321,13 +425,16 @@ export default function Home() {
         },
       );
 
-      const summarizeData: SummarizeResponse = await summarizeResponse.json();
+      const summarizeResult = await readJsonResponse<SummarizeResponse>(
+        summarizeResponse,
+        "GPT 요약 생성에 실패했습니다.",
+      );
 
-      if (!summarizeResponse.ok) {
-        throw new Error(parseApiError(summarizeData, "GPT 요약 생성에 실패했습니다."));
+      if (!summarizeResult.ok) {
+        throw new Error(summarizeResult.errorMessage ?? "GPT 요약 생성에 실패했습니다.");
       }
 
-      setJob(summarizeData.job);
+      setJob(summarizeResult.data.job);
       void fetchRecentJobs();
     } catch (error) {
       if (error instanceof TypeError) {
@@ -361,13 +468,16 @@ export default function Home() {
         body: JSON.stringify({ summary_type: summaryType }),
       });
 
-      const data: SummarizeResponse = await response.json();
+      const summarizeResult = await readJsonResponse<SummarizeResponse>(
+        response,
+        "요약 생성에 실패했습니다.",
+      );
 
-      if (!response.ok) {
-        throw new Error(parseApiError(data, "요약 생성에 실패했습니다."));
+      if (!summarizeResult.ok) {
+        throw new Error(summarizeResult.errorMessage ?? "요약 생성에 실패했습니다.");
       }
 
-      setJob(data.job);
+      setJob(summarizeResult.data.job);
     } catch (error) {
       if (error instanceof TypeError) {
         setProcessError(`백엔드(${getApiBaseUrl()})에 연결할 수 없습니다.`);
@@ -395,7 +505,10 @@ export default function Home() {
     setIsDownloading(true);
 
     try {
-      const url = apiUrl(`/api/jobs/${job.job_id}/download?format=${downloadFormat}`);
+      const useDirectApi = downloadFormat === "hwp" || downloadFormat === "pptx";
+      const url = useDirectApi
+        ? apiDirectUrl(`/api/jobs/${job.job_id}/download?format=${downloadFormat}`)
+        : apiUrl(`/api/jobs/${job.job_id}/download?format=${downloadFormat}`);
 
       const response = await fetch(url);
 
@@ -441,12 +554,41 @@ export default function Home() {
   };
 
   const clearFile = () => {
-    setSelectedFile(null);
+    setSelectedFiles([]);
+    setInputKind(null);
+    setFileSource(null);
     setJob(null);
     setProcessError("");
     setProcessingStep("idle");
     setDownloadMessage("");
     setDownloadError("");
+    lastRecordingDurationRef.current = null;
+  };
+
+  const removeSelectedFile = (index: number) => {
+    setSelectedFiles((current) => {
+      const next = current.filter((_, fileIndex) => fileIndex !== index);
+      if (next.length === 0) {
+        setInputKind(null);
+        setFileSource(null);
+      } else {
+        const classified = classifySelectedFiles(next);
+        if (classified.kind === "document") {
+          setInputKind("document");
+          setFileSource("document_upload");
+        } else if (classified.kind === "media") {
+          setInputKind("media");
+          setFileSource(inferSourceTypeFromFile(classified.files[0]));
+        } else {
+          setInputKind(null);
+          setFileSource(null);
+        }
+      }
+      return next;
+    });
+    setJob(null);
+    setProcessError("");
+    setProcessingStep("idle");
   };
 
   const handleCopy = async (sectionId: string, text: string) => {
@@ -514,20 +656,20 @@ export default function Home() {
         <header className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
           {/* <p className="text-sm font-semibold text-blue-600">AI_text_transfer</p> */}
           <h1 className="mt-2 text-2xl font-bold sm:text-3xl">
-            AI 음성·영상 텍스트 변환 및 문서 생성
+            AI 음성·영상·문서 변환 및 요약
           </h1>
-          <p className="mt-3 max-w-3xl text-sm text-slate-600 sm:text-base">
-            음성·영상 파일을 업로드하면 텍스트 변환, 요약, 결정사항, 할 일, 담당자 추출 후
-            문서로 다운로드할 수 있습니다.
-          </p>
+          {/* <p className="mt-3 max-w-3xl text-sm text-slate-600 sm:text-base">
+            변환 할 파일 업로드
+          </p> */}
         </header>
 
         <div className="grid gap-6 lg:grid-cols-2">
           <section className="space-y-6">
             <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-              <h2 className="text-lg font-semibold">1. 음성·영상 파일 선택</h2>
+              <h2 className="text-lg font-semibold">1. 파일 선택 (음성·영상·문서)</h2>
               <p className="mt-1 text-sm text-slate-500">
-                mp3, wav, m4a, mp4, mov, mkv 등 음성·영상 파일을 선택하세요.
+                음성·영상은 1개, 문서 파일은 최대 {MAX_DOCUMENT_FILES}개까지 선택할 수
+                있습니다. 음성·영상과 문서는 함께 선택할 수 없습니다.
               </p>
 
               <label
@@ -535,11 +677,12 @@ export default function Home() {
                 className="mt-4 flex cursor-pointer flex-col justify-center rounded-xl border-2 border-slate-300 bg-slate-50 px-6 py-5 transition hover:border-blue-400 hover:bg-blue-50"
               >
                 <span className="mt- text-sm font-medium text-slate-700">
-                  클릭하여 파일 선택🎙️
+                  파일 선택
                 </span>
                 <input
                   id="audio-file"
                   type="file"
+                  multiple
                   accept={UPLOAD_ACCEPT}
                   onChange={handleFileChange}
                   disabled={isRecording}
@@ -565,7 +708,7 @@ export default function Home() {
                     <button
                       type="button"
                       onClick={handleStartRecording}
-                      disabled={isProcessing || !recordingAllowed}
+                      disabled={isProcessing || !recordingAllowed || inputKind === "document"}
                       className="w-full rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:bg-slate-300"
                     >
                       ● 녹음 시작
@@ -599,22 +742,49 @@ export default function Home() {
                 )}
               </div>
 
-              {selectedFile && (
-                <div className="mt-4 flex items-start justify-between gap-3 rounded-lg bg-blue-50 p-4 text-sm">
-                  <div>
-                    <p className="font-medium text-blue-900">{selectedFile.name}</p>
-                    <p className="mt-1 text-blue-700">
-                      {(selectedFile.size / 1024 / 1024).toFixed(2)} MB
+              {hasSelectedFiles && (
+                <div className="mt-4 space-y-2 rounded-lg bg-blue-50 p-4 text-sm">
+                  <div className="flex items-center justify-between gap-3">
+                    <p className="font-medium text-blue-900">
+                      {inputKind === "document"
+                        ? `선택된 문서 ${selectedFiles.length}개`
+                        : "선택된 파일"}
                     </p>
+                    <button
+                      type="button"
+                      onClick={clearFile}
+                      disabled={isProcessing || isRecording}
+                      className="shrink-0 rounded-md border border-blue-200 px-2 py-1 text-xs text-blue-700 hover:bg-blue-100 disabled:opacity-50"
+                    >
+                      전체 제거
+                    </button>
                   </div>
-                  <button
-                    type="button"
-                    onClick={clearFile}
-                    disabled={isProcessing || isRecording}
-                    className="shrink-0 rounded-md border border-blue-200 px-2 py-1 text-xs text-blue-700 hover:bg-blue-100 disabled:opacity-50"
-                  >
-                    제거
-                  </button>
+
+                  <ul className="space-y-2">
+                    {selectedFiles.map((file, index) => (
+                      <li
+                        key={`${file.name}-${file.size}-${index}`}
+                        className="flex items-start justify-between gap-3 rounded-md bg-white/70 px-3 py-2"
+                      >
+                        <div>
+                          <p className="font-medium text-blue-900">{file.name}</p>
+                          <p className="mt-0.5 text-blue-700">
+                            {(file.size / 1024 / 1024).toFixed(2)} MB
+                          </p>
+                        </div>
+                        {inputKind === "document" && selectedFiles.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() => removeSelectedFile(index)}
+                            disabled={isProcessing || isRecording}
+                            className="shrink-0 rounded-md border border-blue-200 px-2 py-1 text-xs text-blue-700 hover:bg-blue-100 disabled:opacity-50"
+                          >
+                            제거
+                          </button>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
                 </div>
               )}
             </div>
@@ -668,7 +838,7 @@ export default function Home() {
                       : "선택한 방식으로 다시 요약"}
                   </button>
                   <p className="mt-2 text-xs text-slate-500">
-                    이미 변환된 텍스트로 요약만 다시 만듭니다. (음성 변환 없이 빠르게)
+                    이미 추출·변환된 텍스트로 요약만 다시 만듭니다.
                   </p>
                 </div>
               )}
@@ -711,10 +881,10 @@ export default function Home() {
             <button
               type="button"
               onClick={handleStartConversion}
-              disabled={isProcessing || !selectedFile || isRecording}
+              disabled={isProcessing || !hasSelectedFiles || isRecording}
               className="w-full rounded-lg bg-black px-4 py-3 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:bg-gray-400"
             >
-              {getProcessingLabel(processingStep)}
+              {getProcessingLabel(processingStep, inputKind)}
             </button>
 
             {processError && (
@@ -725,7 +895,7 @@ export default function Home() {
 
             {job && job.status === "completed" && (
               <div className="rounded-lg bg-green-50 p-3 text-sm text-green-700">
-                GPT 텍스트 변환 및 요약이 완료되었습니다. (모델: {job.summary_model})
+                텍스트 추출·변환 및 요약이 완료되었습니다. (모델: {job.summary_model})
               </div>
             )}
           </section>
@@ -735,7 +905,7 @@ export default function Home() {
               <h2 className="text-lg font-semibold">변환 진행 상태</h2>
               {job && (
                 <p className="mt-1 text-xs text-slate-500">
-                  현재 상태: <span className="font-medium">{job.status}</span>
+                  현재 상태
                 </p>
               )}
               <ol className="mt-5 space-y-3">
@@ -834,7 +1004,7 @@ export default function Home() {
                     className="mt-5 w-full rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-500"
                   >
                     {isDownloading
-                      ? "다운로드 중..."
+                      ? (DOWNLOAD_LOADING_LABELS[downloadFormat] ?? "다운로드 중...")
                       : canDownload
                         ? `${downloadFormat.toUpperCase()} 문서 다운로드`
                         : "문서 다운로드 (변환 완료 후 가능)"}

@@ -29,8 +29,14 @@ SUMMARY_INSTRUCTIONS: dict[SummaryType, str] = {
 }
 
 
-def _build_messages(transcript: str, summary_type: SummaryType) -> list[dict[str, str]]:
+def _build_messages(
+    transcript: str,
+    summary_type: SummaryType,
+    *,
+    input_mode: str = "transcript",
+) -> list[dict[str, str]]:
     instruction = SUMMARY_INSTRUCTIONS[summary_type]
+    source_label = "전사 텍스트" if input_mode == "transcript" else "추출된 문서 텍스트"
 
     return [
         {
@@ -52,7 +58,7 @@ def _build_messages(transcript: str, summary_type: SummaryType) -> list[dict[str
             "content": (
                 f"요약 방식: {summary_type}\n"
                 f"지시사항: {instruction}\n\n"
-                f"전사 텍스트:\n{transcript}"
+                f"{source_label}:\n{transcript}"
             ),
         },
     ]
@@ -86,12 +92,17 @@ def _parse_summary_content(content: str) -> dict[str, Any]:
     }
 
 
-def generate_summary(transcript: str, summary_type: SummaryType) -> dict[str, Any]:
+def generate_summary(
+    transcript: str,
+    summary_type: SummaryType,
+    *,
+    input_mode: str = "transcript",
+) -> dict[str, Any]:
     if summary_type not in ALLOWED_SUMMARY_TYPES:
         raise ValueError(f"Unsupported summary type: {summary_type}")
 
     if summary_type == "legal_scenario":
-        return generate_legal_scenario_summary(transcript)
+        return generate_legal_scenario_summary(transcript, input_mode=input_mode)
 
     if not transcript.strip():
         raise ValueError("Transcript is empty.")
@@ -100,7 +111,7 @@ def generate_summary(transcript: str, summary_type: SummaryType) -> dict[str, An
         "/chat/completions",
         {
             "model": get_chat_model(),
-            "messages": _build_messages(transcript, summary_type),
+            "messages": _build_messages(transcript, summary_type, input_mode=input_mode),
             "response_format": {"type": "json_object"},
             "temperature": 0.2,
         },

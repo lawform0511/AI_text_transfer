@@ -29,7 +29,7 @@ export const SUMMARY_OPTIONS: {
     value: "legal_scenario",
     label: "예측 법률 시나리오",
     description:
-      "전사 근거·가능 시나리오를 분리해 정리합니다. 법률 자문이 아닌 AI 초안입니다.",
+      "분쟁·사건 자료를 분리해 정리합니다. 법률 자문이 아닌 AI 초안입니다.",
   },
 ];
 
@@ -39,20 +39,21 @@ export const LEGAL_DISCLAIMER =
 export const LEGAL_PREVIEW_SECTIONS = [
   { id: "legalDisclaimer", title: "면책" },
   { id: "legalWarnings", title: "정확성 검토 필요" },
-  { id: "legalHeader", title: "0. 문서 헤더" },
-  { id: "legalOverview", title: "1. 사건/상담 개요" },
-  { id: "legalTimeline", title: "2. 사실관계 타임라인" },
-  { id: "legalFacts", title: "3. 확인된 사실 (전사 근거)" },
-  { id: "legalClaims", title: "4. 주장·입장" },
-  { id: "legalDisputed", title: "5. 미확인·분쟁" },
-  { id: "legalIssues", title: "6. 법적 쟁점" },
-  { id: "legalScenarios", title: "7. 가능 시나리오 (추측)" },
-  { id: "legalRisks", title: "8. 리스크·주의" },
-  { id: "legalQuestions", title: "9. 추가 확인 질문" },
-  { id: "legalDocuments", title: "10. 필요 자료" },
-  { id: "legalTasks", title: "11. 후속 조치" },
-  { id: "summary", title: "12. 요약" },
-  { id: "dialogue", title: "화자별 대화 (AI 추정)" },
+  { id: "legalIntake", title: "0. 분쟁 사건 접수 카드" },
+  { id: "legalHeader", title: "1. 문서 헤더" },
+  { id: "legalOverview", title: "2. 사건/상담 개요" },
+  { id: "legalTimeline", title: "3. 사실관계 타임라인" },
+  { id: "legalFacts", title: "4. 확인된 사실 (근거)" },
+  { id: "legalClaims", title: "5. 주장·입장" },
+  { id: "legalDisputed", title: "6. 미확인·분쟁" },
+  { id: "legalIssues", title: "7. 법적 쟁점" },
+  { id: "legalScenarios", title: "8. 가능 시나리오 (추측)" },
+  { id: "legalRisks", title: "9. 리스크·주의" },
+  { id: "legalQuestions", title: "10. 추가 확인 질문" },
+  { id: "legalDocuments", title: "11. 필요 자료" },
+  { id: "legalTasks", title: "12. 후속 조치" },
+  { id: "summary", title: "13. 요약" },
+  { id: "dialogue", title: "화자별 대화 (AI가 추정)" },
   { id: "fullText", title: "전체 전사" },
 ] as const;
 
@@ -64,9 +65,15 @@ export const DOWNLOAD_OPTIONS: {
 }[] = [
   { value: "docx", label: "DOCX", ready: true },
   { value: "pptx", label: "PPTX", ready: true },
-  { value: "hwp", label: "HWP", ready: true },
+  { value: "hwp", label: "HWP", ready: true, note: "Windows+한글" },
   { value: "hwpx", label: "HWPX", ready: false, note: "한글 2014+" },
 ];
+
+export const DOWNLOAD_LOADING_LABELS: Partial<Record<DownloadFormat, string>> = {
+  hwp: "한글에서 DOCX→HWP 변환 중입니다 (약 4~10초)...",
+  docx: "DOCX 문서 생성 중...",
+  pptx: "PPTX 문서 생성 중...",
+};
 
 export const READY_DOWNLOAD_FORMATS = new Set(
   DOWNLOAD_OPTIONS.filter((option) => option.ready).map((option) => option.value),
@@ -76,6 +83,7 @@ export const SOURCE_TYPE_LABELS: Record<SourceType, string> = {
   file_upload: "파일 첨부",
   browser_record: "앱 녹음",
   video_upload: "영상 업로드",
+  document_upload: "문서 업로드",
 };
 
 export const JOB_STATUS_LABELS: Record<JobStatus, string> = {
@@ -83,13 +91,12 @@ export const JOB_STATUS_LABELS: Record<JobStatus, string> = {
   transcribing: "변환 중",
   transcribed: "변환 완료",
   summarizing: "요약 중",
-  generating_documents: "문서 생성 중",
   completed: "완료",
   failed: "실패",
 };
 
 export const PREVIEW_SECTIONS = [
-  { id: "dialogue", title: "화자별 대화 (AI 추정)", jobKey: "dialogue" as const },
+  { id: "dialogue", title: "화자별 대화 (AI가 추정)", jobKey: "dialogue" as const },
   { id: "fullText", title: "전체 텍스트", jobKey: "transcript" as const },
   { id: "summary", title: "요약", jobKey: null },
   { id: "decisions", title: "결정사항", jobKey: null },

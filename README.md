@@ -105,8 +105,8 @@ cd backend
 python -m venv .venv
 .venv\Scripts\activate
 
-# 의존성 설치
-.venv\Scripts\pip install -r requirements.txt
+# 의존성 설치 (Windows: pip.exe 차단 시 아래 명령 사용)
+.venv\Scripts\python -m pip install -r requirements.txt
 ```
 
 **macOS / Linux:**
@@ -115,10 +115,14 @@ python -m venv .venv
 cd backend
 python3 -m venv .venv
 source .venv/bin/activate
-pip install -r requirements.txt
+python -m pip install -r requirements.txt
 ```
 
-> `requirements.txt`는 **UTF-8**이어야 합니다. `pip install` 시 `Invalid requirement` 오류가 나면 파일 인코딩을 UTF-8로 저장하세요.
+> **중요:** 백엔드는 `backend\.venv` 가상환경으로 실행합니다.  
+> 시스템 `python`에만 패키지를 설치하면 PDF 추출 등이 실패합니다. 반드시 **`.venv\Scripts\python -m pip`** 로 설치하세요.  
+> Windows에서 `pip install`이 **애플리케이션 제어 정책**으로 차단되면 `pip` 대신 **`python -m pip`** 를 사용하세요.  
+> `requirements.txt`는 **backend/** 폴더에 있습니다. 프로젝트 루트가 아닌 `cd backend` 후 설치하세요.  
+> 새 패키지 설치 후에는 **백엔드 서버를 한 번 재시작**해야 반영됩니다.
 
 ### 3. 환경변수
 
@@ -173,6 +177,27 @@ npm run dev
 1. **변환하기** (`/`) — 파일 선택 또는 녹음 → 요약 방식 선택 → **변환 시작**
 2. 결과 미리보기에서 텍스트·요약 확인 → DOCX/PPTX/HWP 다운로드
 3. **작업 이력** (`/jobs`) — 이전 변환 목록 조회, 클릭 시 상세에서 재다운로드·재요약
+4. **PPT 미리보기** — 작업 상세 또는 `/jobs/{id}/presentation`에서 연녹색·회색 템플릿 슬라이드 확인 후 PPTX 다운로드
+
+### PPT 템플릿 커스터마이즈
+
+웹 미리보기와 PPTX 다운로드는 같은 구조(Job 요약 데이터)를 사용합니다. 색상·도형·이미지는 아래 경로에서 바꿀 수 있습니다.
+
+| 용도 | 백엔드 (PPTX 생성) | 프론트 (웹 미리보기) |
+|------|-------------------|---------------------|
+| 색상·도형 on/off | `backend/storage/assets/pptx/theme.json` | `frontend/src/lib/presentation-template/theme.ts` |
+| 로고 | `logo.png` | `frontend/public/presentation-assets/logo.png` |
+| 표지 워터마크 | `title-watermark.png` | `title-watermark.png` (동일 폴더) |
+| 목차 사이드 장식 | `toc-sidebar.png` | `toc-sidebar.png` (동일 폴더) |
+
+`theme.json` 예시:
+
+- `colors` — 연녹·회색 팔레트 HEX
+- `decorations` — `title_corner_circle`, `section_accent_bar`, `footer_bar` (true/false)
+- `assets` — 위 PNG 파일명 (없으면 도형만 사용)
+- `limits` — 슬라이드당 불릿 개수
+
+데모 템플릿(샘플 데이터): http://localhost:3000/presentation-template
 
 ### 지원 업로드 형식
 
@@ -181,6 +206,28 @@ npm run dev
 **영상:** `mp4`, `mov`, `avi`, `mkv`, `webm`, `m4v`, `wmv`, `mpg` — ffmpeg로 **음성만 추출** 후 Whisper 전사 (`storage/audio/`에 캐시)
 
 25MB를 넘는 추출·변환 결과는 ffmpeg로 자동 분할 후 Whisper에 전달합니다.
+
+**문서:** `pdf`, `docx` (최대 10개) — 텍스트 레이어 추출 후, **스캔본 PDF**는 Tesseract OCR로 재시도
+
+#### 스캔 PDF (OCR) 설정 — Windows
+
+1. Tesseract 설치:
+   ```powershell
+   winget install -e --id UB-Mannheim.TesseractOCR
+   ```
+2. 한국어 OCR 데이터 (한 번만, **관리자 권한 불필요**):
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File scripts\install-tesseract-kor.ps1
+   ```
+   → `backend/storage/tessdata/` 에 `kor.traineddata` 저장
+3. 백엔드 의존성 재설치 후 **서버 재시작**:
+   ```powershell
+   cd backend
+   .venv\Scripts\python -m pip install -r requirements.txt
+   .venv\Scripts\python -m uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+   ```
+
+> OCR은 페이지당 수 초 걸릴 수 있습니다. 추출 결과에는 `[p.N][OCR]` 표기가 붙습니다.
 
 ### 브라우저 녹음
 

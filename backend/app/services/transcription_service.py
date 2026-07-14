@@ -45,10 +45,6 @@ def is_supported_upload(extension: str) -> bool:
     return extension.lower() in SUPPORTED_UPLOAD_FORMATS
 
 
-def is_supported_audio(extension: str) -> bool:
-    return is_supported_upload(extension)
-
-
 def transcribe_audio_file(file_path: str) -> str:
     path = Path(file_path).resolve()
 

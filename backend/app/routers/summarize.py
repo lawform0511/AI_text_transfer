@@ -30,7 +30,10 @@ def summarize_job(job_id: str, body: SummarizeRequest):
     transcript = job.get("transcript")
 
     if not transcript:
-        raise HTTPException(status_code=400, detail="Transcript not found. Run transcribe first.")
+        raise HTTPException(
+            status_code=400,
+            detail="텍스트가 없습니다. 먼저 변환 또는 문서 추출을 실행하세요.",
+        )
 
     if body.summary_type not in ALLOWED_SUMMARY_TYPES:
         raise HTTPException(
@@ -38,10 +41,16 @@ def summarize_job(job_id: str, body: SummarizeRequest):
             detail="Unsupported summary type. Use basic, meeting, decision, presentation, or legal_scenario.",
         )
 
+    input_mode = "document" if job.get("source_type") == "document_upload" else "transcript"
+
     try:
         update_job_status(job_id, "summarizing")
 
-        summary_result = generate_summary(transcript, body.summary_type)
+        summary_result = generate_summary(
+            transcript,
+            body.summary_type,
+            input_mode=input_mode,
+        )
 
         updated_job = save_job_summary(
             job_id,
