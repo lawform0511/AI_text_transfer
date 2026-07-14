@@ -1,6 +1,86 @@
 # Development Log
 
-## 2026-07-07 (프로젝트 청소)
+## 2026-07-14 (코드 정리 · 전사 비동기 · UX 개선)
+
+### 코드 정리
+
+- 삭제: `PresentationTemplateView.tsx`, `test_phase_bc.py`, `test_phase_d.py`, `test_scan.pdf`
+- 삭제: `get_segment_by_job_id`, `transition_review_status`, `is_supported_document`, `is_supported_audio`, `_doc_title` alias
+- 제거: 미사용 `generating_documents` Job 상태 (백엔드·프론트)
+- 공통화: `job_async_utils.py` (stale transcribing 판별)
+
+### 전사 비동기
+
+- `transcription_runner.py` — Whisper 전사 BackgroundTasks 실행
+- `transcribe.py` — 즉시 응답 + `accepted` 플래그 (extract와 동일 패턴)
+- 프론트 — 음성·영상도 `apiDirectUrl` + `pollJobUntil` 폴링
+
+### UX 개선
+
+- HWP/PPTX 다운로드 시 형식별 진행 문구 (`DOWNLOAD_LOADING_LABELS`)
+- HWP/PPTX 다운로드 `apiDirectUrl` (프록시 타임아웃 방지)
+- `pollJobUntil` 실패·타임아웃 메시지 커스터마이즈
+
+---
+
+## 2026-07-14 (PPT — Job 연동 · python-pptx · 디자인 커스터)
+
+### 작업
+
+- `pptx_service.py` — 연녹·회색 템플릿, 도형(사각·원), Job 요약 데이터 기반 슬라이드 생성
+- `pptx_theme.py` + `storage/assets/pptx/theme.json` — 색상·폰트·장식·이미지 에셋 설정
+- `document_service.build_pptx` → `pptx_service` 위임
+- 프론트 `mapJobToPresentationDeck` + `DeckViewer` / `DeckSlideView`
+- `/jobs/{id}/presentation` — Job PPT 미리보기 + PPTX 다운로드 링크
+- 작업 상세 `JobResultPanel` — 「PPT 미리보기 열기」 버튼
+- 이미지 커스터: `logo.png`, `title-watermark.png`, `toc-sidebar.png` (백엔드·프론트 각각)
+
+### 데모
+
+- `/presentation-template` — PDF 레이아웃 기반 샘플 덱
+
+---
+
+## 2026-07-13 (문서 OCR 추출 — 프록시 타임아웃·비동기 처리)
+
+### 문제
+
+- Next.js dev 프록시가 3분 OCR 동안 `socket hang up` → 클라이언트에 `Internal Server Error (HTTP 500)`
+- 백엔드는 추출 완료(`transcribed`)인데 프론트만 실패하는 경우 발생
+
+### 해결
+
+- `POST /api/jobs/{id}/extract` → `BackgroundTasks` 비동기 실행 (`document_extract_runner.py`)
+- 프론트 `pollJobUntil` — 2.5초 간격 상태 폴링 (최대 20분)
+- 장시간 API는 `apiDirectUrl`로 `:8000` 직접 호출 (프록시 우회)
+- `readJsonResponse` — plain-text 500도 사용자 메시지로 표시
+
+### DOCX 법률 시나리오 출력 개선
+
+- `부록: 전체 전사` 제거 (`document_upload`는 원본 PDF/DOCX가 있으므로)
+- 불릿(•) → 문장형 서술 단락으로 변환 (`document_service.py`)
+- `legal_scenario` GPT 프롬프트에 DOCX 문장형 작성 규칙 추가
+
+---
+
+## 2026-07-13 (Phase F — PDF·DOCX 문서 읽기 · 다중 업로드)
+
+### 작업
+
+- `document_extraction_service.py` — PDF(PyMuPDF)·DOCX(python-docx) 텍스트 추출
+- `POST /api/upload/documents` — PDF·DOCX 최대 10개, `source_type=document_upload`
+- `POST /api/jobs/{id}/extract` — 다중 문서 합본 → `transcript`
+- `job_store.create_document_job` — `input_documents` artifact JSON
+- `legal_scenario_service` — 문서 입력 모드 프롬프트·페이지 인용 규칙
+- 프론트 메인 — 다중 문서 선택, 추출→요약, 요약 방식 사용자 선택
+- [`docs/reports/phase-f.md`](docs/reports/phase-f.md)
+
+### 후속 (같은 날)
+
+- 분쟁용 `legal_scenario` 프롬프트 강화 — 당사자·쟁점·A/B/C 시나리오·문서 간 상충 규칙
+- Windows `pip` 차단 대응 — README에 `python -m pip`·`backend/` 경로 안내
+
+---
 
 ### 작업
 

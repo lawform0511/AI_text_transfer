@@ -49,8 +49,32 @@ export type LegalDisputedItem = {
   reason: string;
 };
 
+export type LegalCaseRecord = {
+  case_kind: string;
+  case_number: string;
+  result_or_status: string;
+};
+
+/** 분쟁 사건 접수 카드 (13항목 가이드) */
+export type LegalDisputeIntake = {
+  matter_title: string;
+  client_name_and_status: string;
+  opponent_name_and_status: string;
+  related_company_or_site: string;
+  dispute_start_timing: string;
+  dispute_core_cause: string;
+  ongoing_civil_or_criminal_cases: string;
+  case_numbers_and_results: LegalCaseRecord[];
+  opponent_problematic_conduct: string[];
+  secured_evidence: string[];
+  missing_materials: string[];
+  client_desired_outcome: string;
+  urgent_review_items: string[];
+};
+
 export type LegalScenario = {
   disclaimer: string;
+  dispute_intake?: LegalDisputeIntake;
   document_header?: {
     matter_title: string;
     consultation_type: string;
@@ -81,11 +105,30 @@ export type JobStatus =
   | "transcribing"
   | "transcribed"
   | "summarizing"
-  | "generating_documents"
   | "completed"
   | "failed";
 
-export type SourceType = "file_upload" | "browser_record" | "video_upload";
+export type SourceType =
+  | "file_upload"
+  | "browser_record"
+  | "video_upload"
+  | "document_upload";
+
+export type InputDocumentFile = {
+  seq: number;
+  original_filename: string;
+  saved_filename: string;
+  storage_path: string;
+  extension: string;
+  size_bytes: number;
+  content_type: string | null;
+};
+
+export type InputDocumentsManifest = {
+  file_count: number;
+  total_size_bytes: number;
+  files: InputDocumentFile[];
+};
 
 export type Job = {
   job_id: string;
@@ -97,6 +140,7 @@ export type Job = {
   file_extension: string;
   content_type: string | null;
   size: number;
+  input_documents?: InputDocumentsManifest | null;
   extracted_audio_path: string | null;
   recording_duration_sec: number | null;
   created_at: string;
@@ -158,6 +202,8 @@ export type UploadResponse = {
 export type TranscribeResponse = {
   message: string;
   job: Job;
+  /** true면 백그라운드 처리 중 — 폴링 필요 */
+  accepted?: boolean;
 };
 
 export type SummarizeResponse = {

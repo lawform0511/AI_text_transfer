@@ -1,14 +1,16 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 
 import {
+  DOWNLOAD_LOADING_LABELS,
   DOWNLOAD_OPTIONS,
   LEGAL_DISCLAIMER,
   READY_DOWNLOAD_FORMATS,
   SUMMARY_OPTIONS,
 } from "@/lib/constants";
-import { apiUrl, parseApiError } from "@/lib/api";
+import { apiDirectUrl, apiUrl, parseApiError, readJsonResponse } from "@/lib/api";
 import {
   getPreviewSectionClassName,
   getPreviewSections,
@@ -64,13 +66,16 @@ export default function JobResultPanel({ job, onJobUpdated }: JobResultPanelProp
         body: JSON.stringify({ summary_type: summaryType }),
       });
 
-      const data: SummarizeResponse = await response.json();
+      const summarizeResult = await readJsonResponse<SummarizeResponse>(
+        response,
+        "요약 생성에 실패했습니다.",
+      );
 
-      if (!response.ok) {
-        throw new Error(parseApiError(data, "요약 생성에 실패했습니다."));
+      if (!summarizeResult.ok) {
+        throw new Error(summarizeResult.errorMessage ?? "요약 생성에 실패했습니다.");
       }
 
-      onJobUpdated(data.job);
+      onJobUpdated(summarizeResult.data.job);
     } catch (error) {
       if (error instanceof Error) {
         setProcessError(error.message);
@@ -92,7 +97,10 @@ export default function JobResultPanel({ job, onJobUpdated }: JobResultPanelProp
     setIsDownloading(true);
 
     try {
-      const url = apiUrl(`/api/jobs/${job.job_id}/download?format=${downloadFormat}`);
+      const useDirectApi = downloadFormat === "hwp" || downloadFormat === "pptx";
+      const url = useDirectApi
+        ? apiDirectUrl(`/api/jobs/${job.job_id}/download?format=${downloadFormat}`)
+        : apiUrl(`/api/jobs/${job.job_id}/download?format=${downloadFormat}`);
       const response = await fetch(url);
 
       if (!response.ok) {
@@ -243,6 +251,20 @@ export default function JobResultPanel({ job, onJobUpdated }: JobResultPanelProp
       <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
         <h2 className="text-lg font-semibold">문서 다운로드</h2>
 
+        {job.status === "completed" && job.summary ? (
+          <div className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50/60 p-4">
+            <p className="text-sm text-slate-700">
+              연녹색·회색 템플릿으로 PPT 미리보기 후 PPTX를 다운로드할 수 있습니다.
+            </p>
+            <Link
+              href={`/jobs/${job.job_id}/presentation`}
+              className="mt-2 inline-flex items-center rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white transition hover:bg-emerald-800"
+            >
+              PPT 미리보기 열기
+            </Link>
+          </div>
+        ) : null}
+
         <div className="mt-4 grid gap-2 sm:grid-cols-2">
           {DOWNLOAD_OPTIONS.map((option) => (
             <label
@@ -280,7 +302,7 @@ export default function JobResultPanel({ job, onJobUpdated }: JobResultPanelProp
           className="mt-5 w-full rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-500"
         >
           {isDownloading
-            ? "다운로드 중..."
+            ? (DOWNLOAD_LOADING_LABELS[downloadFormat] ?? "다운로드 중...")
             : canDownload
               ? `${downloadFormat.toUpperCase()} 문서 다운로드`
               : "문서 다운로드 (변환 완료 후 가능)"}

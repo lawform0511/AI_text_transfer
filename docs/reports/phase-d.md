@@ -86,7 +86,14 @@ pending → in_review → approved → [발송] → sent
 ```bash
 cd backend
 .venv\Scripts\python scripts/test_integration.py --phase all
-# 또는 개별: test_phase_bc.py / test_phase_d.py
+# 통합 테스트 (Phase B/C/D)
+
+```powershell
+cd backend
+.venv\Scripts\python scripts/test_integration.py --phase bc
+.venv\Scripts\python scripts/test_integration.py --phase d
+.venv\Scripts\python scripts/test_integration.py --phase all
+```
 ```
 
 ---

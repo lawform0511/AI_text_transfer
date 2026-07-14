@@ -59,6 +59,34 @@ export function describeApiTarget(): string {
   return getApiBaseUrl();
 }
 
+/**
+ * Next.js 프록시를 거치지 않는 백엔드 URL.
+ * OCR·전사처럼 수 분 걸리는 요청은 프록시 타임아웃(socket hang up)을 피하기 위해 사용.
+ */
+export function getDirectApiBaseUrl(): string {
+  const explicit = process.env.NEXT_PUBLIC_API_BASE_URL?.trim();
+  if (explicit) {
+    return normalizeBackendUrl(explicit);
+  }
+
+  if (typeof window !== "undefined") {
+    const { hostname } = window.location;
+    if (hostname !== "localhost" && hostname !== "127.0.0.1") {
+      return `http://${hostname}:8000`;
+    }
+  }
+
+  return "http://127.0.0.1:8000";
+}
+
+/** 장시간 API — 백엔드 직접 호출 */
+export function apiDirectUrl(path: string): string {
+  const base = getDirectApiBaseUrl();
+  const normalized = path.startsWith("/") ? path : `/${path}`;
+  return `${base}${normalized}`;
+}
+
+
 /** API 경로. base가 ""이면 `/api/...` (프록시 모드) */
 export function apiUrl(path: string): string {
   const base = getApiBaseUrl();
@@ -77,4 +105,102 @@ export function parseApiError(data: unknown, fallback: string): string {
   }
 
   return fallback;
+}
+
+/** JSON이 아닌 500(예: Internal Server Error) 응답도 안전하게 처리 */
+export async function readJsonResponse<T>(
+  response: Response,
+  fallbackMessage: string,
+): Promise<{ ok: boolean; data: T; errorMessage: string | null }> {
+  const raw = await response.text();
+
+  if (!raw.trim()) {
+    if (!response.ok) {
+      return {
+        ok: false,
+        data: {} as T,
+        errorMessage: `${fallbackMessage} (HTTP ${response.status})`,
+      };
+    }
+    return { ok: true, data: {} as T, errorMessage: null };
+  }
+
+  try {
+    const data = JSON.parse(raw) as T;
+    if (!response.ok) {
+      return {
+        ok: false,
+        data,
+        errorMessage: parseApiError(data, fallbackMessage),
+      };
+    }
+    return { ok: true, data, errorMessage: null };
+  } catch {
+    const snippet = raw.replace(/\s+/g, " ").trim().slice(0, 200);
+    const detail = snippet || fallbackMessage;
+    return {
+      ok: false,
+      data: {} as T,
+      errorMessage: response.ok
+        ? `서버 응답을 해석하지 못했습니다: ${detail}`
+        : `${fallbackMessage}: ${detail} (HTTP ${response.status})`,
+    };
+  }
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    window.setTimeout(resolve, ms);
+  });
+}
+
+/** Job 상태가 목표에 도달할 때까지 폴링 (문서 OCR·음성 전사 등 장시간 작업) */
+export async function pollJobUntil<TJob extends { status: string; error_message?: string | null }>(
+  jobId: string,
+  options: {
+    targetStatuses: string[];
+    intervalMs?: number;
+    timeoutMs?: number;
+    onProgress?: (job: TJob) => void;
+    failureMessage?: string;
+    timeoutMessage?: string;
+  },
+): Promise<TJob> {
+  const {
+    targetStatuses,
+    intervalMs = 2500,
+    timeoutMs = 20 * 60 * 1000,
+    onProgress,
+    failureMessage = "작업 처리에 실패했습니다.",
+    timeoutMessage = "작업 처리 시간이 초과되었습니다. 잠시 후 다시 시도하세요.",
+  } = options;
+
+  const started = Date.now();
+
+  while (Date.now() - started < timeoutMs) {
+    const response = await fetch(apiDirectUrl(`/api/jobs/${jobId}`));
+    const result = await readJsonResponse<TJob>(
+      response,
+      "작업 상태를 확인하지 못했습니다.",
+    );
+
+    if (!result.ok) {
+      throw new Error(result.errorMessage ?? "작업 상태를 확인하지 못했습니다.");
+    }
+
+    const currentJob = result.data;
+    onProgress?.(currentJob);
+
+    if (currentJob.status === "failed") {
+      throw new Error(currentJob.error_message ?? failureMessage);
+    }
+
+    if (targetStatuses.includes(currentJob.status)) {
+      return currentJob;
+    }
+
+    await sleep(intervalMs);
+  }
+
+  throw new Error(timeoutMessage);
 }

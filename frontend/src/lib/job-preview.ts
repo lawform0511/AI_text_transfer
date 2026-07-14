@@ -38,7 +38,7 @@ function formatLegalFacts(legal: LegalScenario): string {
   return legal.confirmed_facts
     .map(
       (fact) =>
-        `- ${fact.statement}\n  └ 전사 인용: "${fact.evidence_quote}"`,
+        `- ${fact.statement}\n  └ 근거 인용: "${fact.evidence_quote}"`,
     )
     .join("\n\n");
 }
@@ -49,8 +49,50 @@ function formatLegalHeader(legal: LegalScenario): string {
   return [
     `사건명: ${header.matter_title || "-"}`,
     `상담 유형: ${header.consultation_type || "-"}`,
-    `기록 일시(전사 힌트): ${header.recorded_at_hint || "-"}`,
+    `기록 일시(힌트): ${header.recorded_at_hint || "-"}`,
   ].join("\n");
+}
+
+function formatLegalIntake(legal: LegalScenario): string {
+  const intake = legal.dispute_intake;
+  if (!intake) return "분쟁 사건 접수 카드가 없습니다.";
+
+  const lines = [
+    `사건명: ${intake.matter_title || "-"}`,
+    `의뢰인 성명 및 지위: ${intake.client_name_and_status || "-"}`,
+    `상대방 성명 및 지위: ${intake.opponent_name_and_status || "-"}`,
+    `관련 회사 또는 현장: ${intake.related_company_or_site || "-"}`,
+    `분쟁의 시작 시점: ${intake.dispute_start_timing || "-"}`,
+    `분쟁의 핵심 원인: ${intake.dispute_core_cause || "-"}`,
+    `현재 진행 중인 민사소송 또는 형사사건: ${intake.ongoing_civil_or_criminal_cases || "-"}`,
+  ];
+
+  const caseRecords = intake.case_numbers_and_results ?? [];
+  if (caseRecords.length > 0) {
+    lines.push("", "각 사건의 사건번호 및 결과:");
+    for (const record of caseRecords) {
+      lines.push(
+        `- [${record.case_kind}] ${record.case_number} — ${record.result_or_status || "결과·진행상태 미상"}`,
+      );
+    }
+  } else {
+    lines.push("", "각 사건의 사건번호 및 결과: -");
+  }
+
+  lines.push(
+    "",
+    `상대방의 문제 행위:\n${formatList(intake.opponent_problematic_conduct, "-")}`,
+    "",
+    `확보된 증거:\n${formatList(intake.secured_evidence, "-")}`,
+    "",
+    `아직 부족한 자료:\n${formatList(intake.missing_materials, "-")}`,
+    "",
+    `고객이 원하는 최종 조치: ${intake.client_desired_outcome || "-"}`,
+    "",
+    `긴급하게 검토해야 할 사항:\n${formatList(intake.urgent_review_items, "-")}`,
+  );
+
+  return lines.join("\n");
 }
 
 function formatLegalTimeline(legal: LegalScenario): string {
@@ -134,6 +176,8 @@ export function getPreviewText(sectionId: string, job: Job | null): string {
         );
       case "legalHeader":
         return formatLegalHeader(legal);
+      case "legalIntake":
+        return formatLegalIntake(legal);
       case "legalOverview":
         return formatLegalOverview(legal);
       case "legalTimeline":
@@ -194,6 +238,22 @@ export function sectionHasContent(sectionId: string, job: Job): boolean {
           legal.document_header?.consultation_type ||
           legal.document_header?.recorded_at_hint
         );
+      case "legalIntake":
+        return !!(
+          legal.dispute_intake?.matter_title ||
+          legal.dispute_intake?.client_name_and_status ||
+          legal.dispute_intake?.opponent_name_and_status ||
+          legal.dispute_intake?.related_company_or_site ||
+          legal.dispute_intake?.dispute_start_timing ||
+          legal.dispute_intake?.dispute_core_cause ||
+          legal.dispute_intake?.ongoing_civil_or_criminal_cases ||
+          legal.dispute_intake?.client_desired_outcome ||
+          (legal.dispute_intake?.case_numbers_and_results?.length ?? 0) > 0 ||
+          (legal.dispute_intake?.opponent_problematic_conduct?.length ?? 0) > 0 ||
+          (legal.dispute_intake?.secured_evidence?.length ?? 0) > 0 ||
+          (legal.dispute_intake?.missing_materials?.length ?? 0) > 0 ||
+          (legal.dispute_intake?.urgent_review_items?.length ?? 0) > 0
+        );
       case "legalOverview":
         return !!(
           legal.overview.topic ||
@@ -249,6 +309,9 @@ export function getPreviewSectionClassName(sectionId: string): string {
   }
   if (sectionId === "legalScenarios") {
     return "border-violet-200 bg-violet-50";
+  }
+  if (sectionId === "legalIntake") {
+    return "border-sky-200 bg-sky-50";
   }
   if (sectionId === "legalFacts") {
     return "border-emerald-200 bg-emerald-50";

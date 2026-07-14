@@ -21,12 +21,11 @@ ALLOWED_STATUSES = {
     "transcribing",
     "transcribed",
     "summarizing",
-    "generating_documents",
     "completed",
     "failed",
 }
 
-SOURCE_TYPES = {"file_upload", "browser_record", "video_upload"}
+SOURCE_TYPES = {"file_upload", "browser_record", "video_upload", "document_upload"}
 
 
 from app.services.time_util import now_iso as _now_iso
@@ -61,10 +60,27 @@ def job_to_dict(job: Job) -> dict[str, Any]:
         except json.JSONDecodeError:
             approved_data = {}
 
+    input_documents_data: dict[str, Any] = {}
+    input_documents_a = kinds.get("input_documents")
+    if input_documents_a and input_documents_a.content_json:
+        try:
+            input_documents_data = json.loads(input_documents_a.content_json)
+        except json.JSONDecodeError:
+            input_documents_data = {}
+
     saved_path = audio.storage_path if audio else None
     saved_filename = Path(saved_path).name if saved_path else None
-    original = job.original_filename or ""
-    file_extension = Path(original).suffix.lower() if original else None
+    file_extension = Path(job.original_filename or "").suffix.lower() or None
+    content_type = audio.mime_type if audio else None
+    size = audio.size_bytes if audio else 0
+
+    if job.source_type == "document_upload" and input_documents_data.get("files"):
+        first_file = input_documents_data["files"][0]
+        saved_path = first_file.get("storage_path")
+        saved_filename = Path(saved_path).name if saved_path else None
+        file_extension = first_file.get("extension")
+        content_type = first_file.get("content_type")
+        size = input_documents_data.get("total_size_bytes") or 0
 
     return {
         "job_id": job.id,
@@ -74,8 +90,9 @@ def job_to_dict(job: Job) -> dict[str, Any]:
         "saved_filename": saved_filename,
         "saved_path": saved_path,
         "file_extension": file_extension,
-        "content_type": audio.mime_type if audio else None,
-        "size": audio.size_bytes if audio else 0,
+        "content_type": content_type,
+        "size": size,
+        "input_documents": input_documents_data or None,
         "extracted_audio_path": extracted.storage_path if extracted else None,
         "recording_duration_sec": job.recording_duration_sec,
         "created_at": job.created_at,
@@ -199,6 +216,61 @@ def create_job(
             storage_path=saved_path,
             mime_type=content_type,
             size_bytes=size,
+        )
+        session.refresh(job, attribute_names=["artifacts"])
+
+        return job_to_dict(job)
+
+
+def _format_document_job_title(files: list[dict[str, Any]]) -> str:
+    if not files:
+        return "문서 묶음"
+
+    first_name = str(files[0].get("original_filename", "문서")).strip()
+    if len(files) == 1:
+        return first_name
+    return f"{first_name} 외 {len(files) - 1}건"
+
+
+def create_document_job(
+    *,
+    files: list[dict[str, Any]],
+    job_id: str | None = None,
+) -> dict[str, Any]:
+    """PDF·DOCX 다중 업로드 Job 생성."""
+    if not files:
+        raise ValueError("업로드할 문서가 없습니다.")
+
+    resolved_job_id = job_id or uuid4().hex
+    now = _now_iso()
+    total_size = sum(int(file_entry.get("size_bytes") or 0) for file_entry in files)
+
+    manifest = {
+        "file_count": len(files),
+        "total_size_bytes": total_size,
+        "files": files,
+    }
+    manifest_json = json.dumps(manifest, ensure_ascii=False)
+
+    with get_db() as session:
+        job = Job(
+            id=resolved_job_id,
+            source_type="document_upload",
+            status="uploaded",
+            original_filename=_format_document_job_title(files),
+            created_at=now,
+            updated_at=now,
+        )
+        session.add(job)
+        session.flush()
+
+        _upsert_artifact(
+            session,
+            job,
+            artifact_kind="input_documents",
+            content_json=manifest_json,
+            mime_type="application/json",
+            size_bytes=total_size,
         )
         session.refresh(job, attribute_names=["artifacts"])
 
@@ -460,8 +532,10 @@ def save_job_transcript(job_id: str, transcript: str) -> dict[str, Any] | None:
             content_text=transcript,
         )
 
-        session.refresh(job, attribute_names=["artifacts"])
-        return job_to_dict(job)
+        session.flush()
+        session.expire(job, ["artifacts"])
+        refreshed_job = _fetch_job(session, job_id)
+        return job_to_dict(refreshed_job) if refreshed_job else None
 
 
 def save_job_dialogue(job_id: str, dialogue: str) -> dict[str, Any] | None:

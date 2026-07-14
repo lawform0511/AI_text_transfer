@@ -5,9 +5,7 @@ from docx import Document
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.oxml.ns import qn
 from docx.shared import Pt, RGBColor
-from pptx import Presentation
-from pptx.dml.color import RGBColor as PptxRGBColor
-from pptx.util import Pt as PptxPt
+from app.services.pptx_service import build_pptx as build_pptx_deck
 
 BASE_DIR = Path(__file__).resolve().parents[2]
 DOCUMENT_DIR = BASE_DIR / "storage" / "documents"
@@ -34,8 +32,27 @@ def doc_title(job: dict[str, Any]) -> str:
     return f"{label} - {original}"
 
 
-# 하위 호환: 기존 내부 이름 유지
-_doc_title = doc_title
+def _ensure_sentence(text: str) -> str:
+    """짧은 항목도 문장형으로 마무리."""
+    cleaned = str(text).strip()
+    if not cleaned:
+        return ""
+    if cleaned.endswith((".", "。", "!", "?", "」", "…")):
+        return cleaned
+    return f"{cleaned}."
+
+
+def _format_prose_items(items: list[str], empty_text: str) -> list[str]:
+    """항목별 문장 단락 목록."""
+    lines = [_ensure_sentence(item) for item in items if str(item).strip()]
+    return lines or [empty_text]
+
+
+def _should_include_transcript_appendix(job: dict[str, Any]) -> bool:
+    """업로드 원본 문서가 있는 경우 전사/추출 전문 부록은 생략."""
+    if job.get("source_type") == "document_upload":
+        return False
+    return bool(job.get("transcript"))
 
 
 def build_document_text_blocks(job: dict[str, Any]) -> list[tuple[str, bool, bool]]:
@@ -56,34 +73,56 @@ def build_document_text_blocks(job: dict[str, Any]) -> list[tuple[str, bool, boo
     )
 
     blocks.append(("요약", True, False))
-    blocks.append((job.get("summary") or "요약 결과가 없습니다.", False, False))
+    blocks.append((_ensure_sentence(job.get("summary") or "요약 결과가 없습니다."), False, False))
 
-    def add_bullets(title: str, items: list[str], empty_text: str) -> None:
+    def add_prose_section(title: str, items: list[str], empty_text: str) -> None:
         blocks.append((title, True, False))
-        if items:
-            for item in items:
-                blocks.append((f"• {item}", False, False))
-        else:
-            blocks.append((empty_text, False, False))
+        for line in _format_prose_items(items, empty_text):
+            blocks.append((line, False, False))
 
-    add_bullets("결정사항", job.get("decisions") or [], "결정사항이 없습니다.")
-    add_bullets("할 일", job.get("tasks") or [], "할 일이 없습니다.")
-    add_bullets("담당자", job.get("assignees") or [], "담당자 정보가 없습니다.")
+    add_prose_section("결정사항", job.get("decisions") or [], "결정사항이 없습니다.")
+    add_prose_section("할 일", job.get("tasks") or [], "할 일이 없습니다.")
+    add_prose_section("담당자", job.get("assignees") or [], "담당자 정보가 없습니다.")
 
     dialogue = job.get("dialogue")
     if dialogue:
-        blocks.append(("화자별 대화 (AI 추정)", True, False))
+        blocks.append(("화자별 대화 (AI가 추정)", True, False))
         for raw_line in str(dialogue).split("\n"):
             line = raw_line.strip()
             if line:
-                blocks.append((line, False, False))
+                blocks.append((_ensure_sentence(line), False, False))
 
-    transcript = job.get("transcript")
-    if transcript:
+    if _should_include_transcript_appendix(job):
         blocks.append(("전체 텍스트", True, False))
-        blocks.append((str(transcript), False, True))
+        blocks.append((str(job.get("transcript")), False, True))
 
     return blocks
+
+
+def _dispute_intake_has_content_for_doc(intake: dict[str, Any]) -> bool:
+    if intake.get("matter_title"):
+        return True
+    for field in (
+        "client_name_and_status",
+        "opponent_name_and_status",
+        "related_company_or_site",
+        "dispute_start_timing",
+        "dispute_core_cause",
+        "ongoing_civil_or_criminal_cases",
+        "client_desired_outcome",
+    ):
+        if intake.get(field):
+            return True
+    for field in (
+        "case_numbers_and_results",
+        "opponent_problematic_conduct",
+        "secured_evidence",
+        "missing_materials",
+        "urgent_review_items",
+    ):
+        if intake.get(field):
+            return True
+    return False
 
 
 def build_legal_document_text_blocks(job: dict[str, Any]) -> list[tuple[str, bool, bool]]:
@@ -105,105 +144,184 @@ def build_legal_document_text_blocks(job: dict[str, Any]) -> list[tuple[str, boo
         "본 문서는 AI 생성 초안이며 법률 자문이 아닙니다."
     )
     blocks.append(("【면책】", True, False))
-    blocks.append((disclaimer, False, False))
+    blocks.append((_ensure_sentence(disclaimer), False, False))
 
     warnings = legal.get("accuracy_warnings") or []
     if warnings:
         blocks.append(("【정확성 검토 필요】", True, False))
-        for warning in warnings:
-            blocks.append((f"• {warning}", False, False))
+        for warning in _format_prose_items(warnings, ""):
+            blocks.append((warning, False, False))
 
     overview = legal.get("overview") or {}
     header = legal.get("document_header") or {}
+    intake = legal.get("dispute_intake") or {}
+
+    if _dispute_intake_has_content_for_doc(intake):
+        blocks.append(("0. 분쟁 사건 접수 카드", True, False))
+        intake_fields = [
+            ("사건명", intake.get("matter_title")),
+            ("의뢰인 성명 및 지위", intake.get("client_name_and_status")),
+            ("상대방 성명 및 지위", intake.get("opponent_name_and_status")),
+            ("관련 회사 또는 현장", intake.get("related_company_or_site")),
+            ("분쟁의 시작 시점", intake.get("dispute_start_timing")),
+            ("분쟁의 핵심 원인", intake.get("dispute_core_cause")),
+            (
+                "현재 진행 중인 민사소송 또는 형사사건",
+                intake.get("ongoing_civil_or_criminal_cases"),
+            ),
+            ("고객이 원하는 최종 조치", intake.get("client_desired_outcome")),
+        ]
+        for label, value in intake_fields:
+            if value:
+                blocks.append((_ensure_sentence(f"{label}은(는) {value}"), False, False))
+
+        case_records = intake.get("case_numbers_and_results") or []
+        if case_records:
+            blocks.append(("각 사건의 사건번호 및 결과", True, False))
+            for record in case_records:
+                blocks.append(
+                    (
+                        _ensure_sentence(
+                            f"{record.get('case_kind', '사건')} "
+                            f"{record.get('case_number', '번호 미상')}의 "
+                            f"결과 또는 진행 상태는 {record.get('result_or_status', '확인 필요')}로 "
+                            f"파악된다"
+                        ),
+                        False,
+                        False,
+                    )
+                )
+
+        for label, key in [
+            ("상대방의 문제 행위", "opponent_problematic_conduct"),
+            ("확보된 증거", "secured_evidence"),
+            ("아직 부족한 자료", "missing_materials"),
+            ("긴급하게 검토해야 할 사항", "urgent_review_items"),
+        ]:
+            items = intake.get(key) or []
+            if items:
+                blocks.append((label, True, False))
+                for line in _format_prose_items(items, ""):
+                    blocks.append((line, False, False))
 
     if header.get("matter_title") or header.get("consultation_type"):
-        blocks.append(("0. 문서 헤더", True, False))
-        blocks.append((f"사건명: {header.get('matter_title') or '-'}", False, False))
-        blocks.append((f"상담 유형: {header.get('consultation_type') or '-'}", False, False))
-        blocks.append(
-            (f"기록 일시(전사 힌트): {header.get('recorded_at_hint') or '-'}", False, False),
-        )
+        blocks.append(("1. 문서 헤더", True, False))
+        if header.get("matter_title"):
+            blocks.append(
+                (_ensure_sentence(f"사건명은 {header.get('matter_title')}"), False, False)
+            )
+        if header.get("consultation_type"):
+            blocks.append(
+                (
+                    _ensure_sentence(
+                        f"자료 유형은 {header.get('consultation_type')}로 분류된다"
+                    ),
+                    False,
+                    False,
+                )
+            )
+        if header.get("recorded_at_hint"):
+            blocks.append(
+                (
+                    _ensure_sentence(
+                        f"기록 일시 관련 정보는 {header.get('recorded_at_hint')}로 확인된다"
+                    ),
+                    False,
+                    False,
+                )
+            )
 
-    blocks.append(("1. 사건/상담 개요", True, False))
-    blocks.append((f"주제: {overview.get('topic') or '-'}", False, False))
-    blocks.append(
-        (f"맥락: {overview.get('consultation_context') or '-'}", False, False),
-    )
+    blocks.append(("2. 사건/상담 개요", True, False))
+    if overview.get("topic"):
+        blocks.append((_ensure_sentence(f"본 건의 주제는 {overview.get('topic')}"), False, False))
+    if overview.get("consultation_context"):
+        blocks.append(
+            (
+                _ensure_sentence(
+                    f"사건·상담의 맥락은 다음과 같다. {overview.get('consultation_context')}"
+                ),
+                False,
+                False,
+            )
+        )
     participants = overview.get("participants") or []
     if participants:
         blocks.append(("참여자", True, False))
         for person in participants:
+            role = person.get("role", "역할 미상")
+            name = person.get("name_or_description", "명칭 미상")
             blocks.append(
-                (
-                    f"• {person.get('role', '-')} — {person.get('name_or_description', '-')}",
-                    False,
-                    False,
-                )
+                (_ensure_sentence(f"{role}은(는) {name}으로 파악된다"), False, False)
             )
 
     timeline = legal.get("factual_timeline") or []
     if timeline:
-        blocks.append(("2. 사실관계 타임라인", True, False))
+        blocks.append(("3. 사실관계 타임라인", True, False))
         for row in timeline:
             certainty = row.get("certainty", "confirmed")
-            blocks.append(
-                (
-                    f"• [{certainty}] {row.get('date_or_period', '-')} — {row.get('description', '')}",
-                    False,
-                    False,
-                )
-            )
+            certainty_label = {
+                "confirmed": "확인된 사실로",
+                "alleged": "당사자 주장으로",
+                "inferred": "맥락상 추정되는 바로",
+            }.get(certainty, "관련하여")
+            period = row.get("date_or_period", "시점 미상")
+            description = row.get("description", "")
+            sentence = f"{period}경, {certainty_label} {description}"
             quote = row.get("evidence_quote", "")
             if quote:
-                blocks.append((f'  └ 전사 인용: "{quote}"', False, False))
+                sentence = f'{sentence} (근거: "{quote}")'
+            blocks.append((_ensure_sentence(sentence), False, False))
 
-    blocks.append(("3. 확인된 사실관계 (전사 근거)", True, False))
+    blocks.append(("4. 확인된 사실관계 (근거)", True, False))
     facts = legal.get("confirmed_facts") or []
     if facts:
         for fact in facts:
-            blocks.append((f"• {fact.get('statement', '')}", False, False))
+            statement = fact.get("statement", "")
             quote = fact.get("evidence_quote", "")
             if quote:
-                blocks.append((f'  └ 전사 인용: "{quote}"', False, False))
+                sentence = f'{statement} (근거: "{quote}")'
+            else:
+                sentence = statement
+            blocks.append((_ensure_sentence(sentence), False, False))
     else:
         blocks.append(("확인된 사실이 없습니다.", False, False))
 
     claims = legal.get("claims_and_positions") or []
     if claims:
-        blocks.append(("4. 주장·입장 (전사 근거)", True, False))
+        blocks.append(("5. 주장·입장 (근거)", True, False))
         for claim in claims:
-            blocks.append(
-                (
-                    f"• {claim.get('party', '-')} — {claim.get('position', '')}",
-                    False,
-                    False,
-                )
-            )
+            party = claim.get("party", "당사자 미상")
+            position = claim.get("position", "")
             quote = claim.get("evidence_quote", "")
+            note = claim.get("note", "")
+            sentence = f"{party}은(는) {position}"
+            if note:
+                sentence = f"{sentence} ({note})"
             if quote:
-                blocks.append((f'  └ 전사 인용: "{quote}"', False, False))
+                sentence = f'{sentence} (근거: "{quote}")'
+            blocks.append((_ensure_sentence(sentence), False, False))
 
     disputed = legal.get("disputed_or_unverified") or []
     if disputed:
-        blocks.append(("5. 미확인·분쟁 사항", True, False))
+        blocks.append(("6. 미확인·분쟁 사항", True, False))
         for item in disputed:
-            blocks.append(
-                (
-                    f"• {item.get('statement', '')} ({item.get('reason', '')})",
-                    False,
-                    False,
-                )
-            )
+            statement = item.get("statement", "")
+            reason = item.get("reason", "")
+            if reason:
+                sentence = f"{statement} 다만, {reason}"
+            else:
+                sentence = statement
+            blocks.append((_ensure_sentence(sentence), False, False))
 
-    blocks.append(("6. 법적 쟁점", True, False))
+    blocks.append(("7. 법적 쟁점", True, False))
     issues = legal.get("legal_issues") or []
     if issues:
-        for issue in issues:
-            blocks.append((f"• {issue}", False, False))
+        for issue in _format_prose_items(issues, ""):
+            blocks.append((issue, False, False))
     else:
         blocks.append(("쟁점이 없습니다.", False, False))
 
-    blocks.append(("7. 가능 시나리오 (추측)", True, False))
+    blocks.append(("8. 가능 시나리오 (추측)", True, False))
     scenarios = legal.get("scenarios") or []
     if scenarios:
         for scenario in scenarios:
@@ -212,40 +330,66 @@ def build_legal_document_text_blocks(job: dict[str, Any]) -> list[tuple[str, boo
             confidence = scenario.get("confidence", "low")
             blocks.append((f"[{sid}] {title} (신뢰도: {confidence})", True, False))
             if scenario.get("premise"):
-                blocks.append((f"전제: {scenario['premise']}", False, False))
+                blocks.append((_ensure_sentence(scenario["premise"]), False, False))
             if scenario.get("legal_considerations"):
-                blocks.append((f"검토 영역: {scenario['legal_considerations']}", False, False))
+                blocks.append(
+                    (
+                        _ensure_sentence(
+                            f"검토가 필요한 법률적 쟁점은 {scenario['legal_considerations']}"
+                        ),
+                        False,
+                        False,
+                    )
+                )
             if scenario.get("possible_outcome"):
-                blocks.append((f"가능 결과: {scenario['possible_outcome']}", False, False))
+                blocks.append(
+                    (
+                        _ensure_sentence(
+                            f"가능한 전개는 {scenario['possible_outcome']}"
+                        ),
+                        False,
+                        False,
+                    )
+                )
             if scenario.get("procedural_next_steps"):
-                blocks.append((f"절차적 후속: {scenario['procedural_next_steps']}", False, False))
+                blocks.append(
+                    (
+                        _ensure_sentence(
+                            f"절차적 후속 조치는 {scenario['procedural_next_steps']}"
+                        ),
+                        False,
+                        False,
+                    )
+                )
             if scenario.get("risks"):
-                blocks.append((f"리스크: {scenario['risks']}", False, False))
+                blocks.append(
+                    (_ensure_sentence(f"관련 리스크는 {scenario['risks']}"), False, False)
+                )
             if scenario.get("evidence_basis"):
-                blocks.append((f"근거: {scenario['evidence_basis']}", False, False))
+                blocks.append(
+                    (
+                        _ensure_sentence(
+                            f"본 시나리오의 근거는 {scenario['evidence_basis']}"
+                        ),
+                        False,
+                        False,
+                    )
+                )
     else:
         blocks.append(("가능 시나리오가 없습니다.", False, False))
 
-    def add_section(title: str, items: list[str], empty_text: str) -> None:
+    def add_prose_section(title: str, items: list[str], empty_text: str) -> None:
         blocks.append((title, True, False))
-        if items:
-            for item in items:
-                blocks.append((f"• {item}", False, False))
-        else:
-            blocks.append((empty_text, False, False))
+        for line in _format_prose_items(items, empty_text):
+            blocks.append((line, False, False))
 
-    add_section("8. 리스크·주의사항", legal.get("risks_and_cautions") or [], "항목 없음")
-    add_section("9. 추가 확인 질문", legal.get("questions_to_confirm") or [], "항목 없음")
-    add_section("10. 필요 자료", legal.get("required_documents") or [], "항목 없음")
-    add_section("11. 후속 조치 제안", legal.get("follow_up_tasks") or [], "항목 없음")
+    add_prose_section("9. 리스크·주의사항", legal.get("risks_and_cautions") or [], "항목 없음")
+    add_prose_section("10. 추가 확인 질문", legal.get("questions_to_confirm") or [], "항목 없음")
+    add_prose_section("11. 필요 자료", legal.get("required_documents") or [], "항목 없음")
+    add_prose_section("12. 후속 조치 제안", legal.get("follow_up_tasks") or [], "항목 없음")
 
-    blocks.append(("12. 요약", True, False))
-    blocks.append((job.get("summary") or "요약 없음", False, False))
-
-    transcript = job.get("transcript")
-    if transcript:
-        blocks.append(("부록: 전체 전사", True, False))
-        blocks.append((str(transcript), False, True))
+    blocks.append(("13. 요약", True, False))
+    blocks.append((_ensure_sentence(job.get("summary") or "요약 없음"), False, False))
 
     return blocks
 
@@ -334,111 +478,8 @@ def build_docx(job: dict[str, Any]) -> Path:
     return output_path
 
 
-def _style_pptx_paragraph(paragraph, size: int) -> None:
-    paragraph.font.size = PptxPt(size)
-    paragraph.font.name = KOREAN_FONT
-    paragraph.font.color.rgb = PptxRGBColor(0x00, 0x00, 0x00)
-
-
-def _add_bullet_slide(presentation: Presentation, title: str, items: list[str], empty_text: str) -> None:
-    slide = presentation.slides.add_slide(presentation.slide_layouts[1])
-    slide.shapes.title.text = title
-    _style_pptx_paragraph(slide.shapes.title.text_frame.paragraphs[0], 28)
-
-    body = slide.placeholders[1].text_frame
-    body.clear()
-    body.word_wrap = True
-
-    if not items:
-        body.paragraphs[0].text = empty_text
-        _style_pptx_paragraph(body.paragraphs[0], 18)
-        return
-
-    for index, item in enumerate(items):
-        paragraph = body.paragraphs[0] if index == 0 else body.add_paragraph()
-        paragraph.text = str(item)
-        _style_pptx_paragraph(paragraph, 18)
-
-
 def build_pptx(job: dict[str, Any]) -> Path:
-    presentation = Presentation()
-
-    title_slide = presentation.slides.add_slide(presentation.slide_layouts[0])
-    title_slide.shapes.title.text = _doc_title(job)
-    _style_pptx_paragraph(title_slide.shapes.title.text_frame.paragraphs[0], 32)
-    title_slide.placeholders[1].text = f"원본 파일: {job.get('original_filename') or '-'}"
-    _style_pptx_paragraph(title_slide.placeholders[1].text_frame.paragraphs[0], 16)
-
-    if job.get("summary_type") == "legal_scenario" and job.get("legal_scenario"):
-        legal = job["legal_scenario"]
-        _add_bullet_slide(
-            presentation,
-            "면책",
-            [legal.get("disclaimer") or "법률 자문이 아닙니다."],
-            "",
-        )
-        warnings = legal.get("accuracy_warnings") or []
-        if warnings:
-            _add_bullet_slide(presentation, "정확성 검토 필요", warnings, "")
-
-        overview = legal.get("overview") or {}
-        overview_lines = [
-            f"주제: {overview.get('topic') or '-'}",
-            f"맥락: {overview.get('consultation_context') or '-'}",
-        ]
-        _add_bullet_slide(presentation, "사건/상담 개요", overview_lines, "")
-
-        fact_lines = [
-            f"{fact.get('statement', '')} (인용: {fact.get('evidence_quote', '')})"
-            for fact in (legal.get("confirmed_facts") or [])
-        ]
-        _add_bullet_slide(presentation, "확인된 사실", fact_lines, "없음")
-
-        scenario_lines = []
-        for scenario in legal.get("scenarios") or []:
-            scenario_lines.append(
-                f"[{scenario.get('id', '?')}] {scenario.get('title', '')} "
-                f"({scenario.get('confidence', 'low')}) — "
-                f"{scenario.get('possible_outcome', '')}"
-            )
-        _add_bullet_slide(presentation, "가능 시나리오 (추측)", scenario_lines, "없음")
-
-        _add_bullet_slide(
-            presentation,
-            "법적 쟁점",
-            legal.get("legal_issues") or [],
-            "없음",
-        )
-        _add_bullet_slide(
-            presentation,
-            "추가 확인 질문",
-            legal.get("questions_to_confirm") or [],
-            "없음",
-        )
-        _add_bullet_slide(
-            presentation,
-            "후속 조치",
-            legal.get("follow_up_tasks") or [],
-            "없음",
-        )
-    else:
-        summary_slide = presentation.slides.add_slide(presentation.slide_layouts[1])
-        summary_slide.shapes.title.text = "요약"
-        _style_pptx_paragraph(summary_slide.shapes.title.text_frame.paragraphs[0], 28)
-        summary_body = summary_slide.placeholders[1].text_frame
-        summary_body.word_wrap = True
-        summary_body.paragraphs[0].text = job.get("summary") or "요약 결과가 없습니다."
-        _style_pptx_paragraph(summary_body.paragraphs[0], 16)
-
-        _add_bullet_slide(presentation, "결정사항", job.get("decisions") or [], "결정사항이 없습니다.")
-        _add_bullet_slide(presentation, "할 일", job.get("tasks") or [], "할 일이 없습니다.")
-        _add_bullet_slide(presentation, "담당자", job.get("assignees") or [], "담당자 정보가 없습니다.")
-
-    DOCUMENT_DIR.mkdir(parents=True, exist_ok=True)
-    output_path = DOCUMENT_DIR / f"{job['job_id']}.pptx"
-    presentation.save(str(output_path))
-
-    return output_path
+    return build_pptx_deck(job)
 
 
 def build_document(job: dict[str, Any], doc_format: str) -> Path:
