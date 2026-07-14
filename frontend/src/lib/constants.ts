@@ -57,6 +57,9 @@ export const LEGAL_PREVIEW_SECTIONS = [
   { id: "fullText", title: "전체 전사" },
 ] as const;
 
+/** Render(Linux) 등 — HWP(한글 COM) 불가 환경. Blueprint에서 false 설정 */
+const isCloudDeploy = process.env.NEXT_PUBLIC_HWP_ENABLED === "false";
+
 export const DOWNLOAD_OPTIONS: {
   value: DownloadFormat;
   label: string;
@@ -65,12 +68,27 @@ export const DOWNLOAD_OPTIONS: {
 }[] = [
   { value: "docx", label: "DOCX", ready: true },
   { value: "pptx", label: "PPTX", ready: true },
-  { value: "hwp", label: "HWP", ready: true, note: "Windows+한글" },
-  { value: "hwpx", label: "HWPX", ready: false, note: "한글 2014+" },
+  {
+    value: "hwp",
+    label: "HWP",
+    ready: !isCloudDeploy,
+    note: isCloudDeploy ? "Linux 서버 불가" : "Windows+한글",
+  },
+  {
+    value: "hwpx",
+    label: "HWPX",
+    ready: isCloudDeploy,
+    note: "한글 2014+",
+  },
 ];
+
+export const CLOUD_DEPLOY_DOWNLOAD_HINT = isCloudDeploy
+  ? "배포 서버(Linux)에서는 HWP를 지원하지 않습니다. DOCX·PPTX·HWPX를 사용하세요."
+  : null;
 
 export const DOWNLOAD_LOADING_LABELS: Partial<Record<DownloadFormat, string>> = {
   hwp: "한글에서 DOCX→HWP 변환 중입니다 (약 4~10초)...",
+  hwpx: "HWPX 문서 생성 중...",
   docx: "DOCX 문서 생성 중...",
   pptx: "PPTX 문서 생성 중...",
 };

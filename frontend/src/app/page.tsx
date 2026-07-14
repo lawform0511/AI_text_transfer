@@ -14,6 +14,7 @@ import {
   readJsonResponse,
 } from "@/lib/api";
 import {
+  CLOUD_DEPLOY_DOWNLOAD_HINT,
   DOWNLOAD_LOADING_LABELS,
   DOWNLOAD_OPTIONS,
   LEGAL_DISCLAIMER,
@@ -853,6 +854,11 @@ export default function Home() {
 
             <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
               <h2 className="text-lg font-semibold">3. 다운로드 형식 선택</h2>
+              {CLOUD_DEPLOY_DOWNLOAD_HINT ? (
+                <p className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                  {CLOUD_DEPLOY_DOWNLOAD_HINT}
+                </p>
+              ) : null}
               <div className="mt-4 grid grid-cols-2 gap-3">
                 {DOWNLOAD_OPTIONS.map((option) => (
                   <label

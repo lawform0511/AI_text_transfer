@@ -17,6 +17,8 @@ services:
         value: gpt-4o-mini
       - key: PYTHON_VERSION
         value: "3.12.0"
+      - key: HWP_ENABLED
+        value: "false"
 
   - type: web
     name: ai-text-transfer-web
@@ -35,6 +37,8 @@ services:
           name: ai-text-transfer-api
           property: host
       - key: NEXT_PUBLIC_USE_API_PROXY
+        value: "false"
+      - key: NEXT_PUBLIC_HWP_ENABLED
         value: "false"
       - key: BACKEND_URL
         fromService:
