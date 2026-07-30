@@ -63,6 +63,10 @@
 * [v] 담당자 추출
 * [v] JSON 결과 구조 정의
 * [v] 재전사 없이 요약 방식만 바꿔 다시 요약
+* [v] 요약 전용 모델 분리 (`OPENAI_SUMMARY_MODEL=gpt-4o`, 전사는 mini 유지)
+* [v] 요약 타입별 한국어 프롬프트·문서/전사 모드 규칙 강화 + `max_tokens`
+* [ ] 긴 문서 Map-Reduce(청크) 요약
+* [ ] 법률 인용 fuzzy 검증 완화
 
 ## Phase 6. 문서 생성
 
@@ -204,15 +208,22 @@ npm run dev
 
 **다음 기능 (우선순위 중)**
 
-3. **화자 구분 STT** — AssemblyAI/Deepgram PoC (필요 시)
-4. **다중 템플릿** — DOCX/PPTX 테마 선택 (회사별)
+3. **긴 문서 Map-Reduce 요약** — 토큰 한도·품질
+4. **법률 인용 fuzzy 검증** — OCR 오차로 항목 삭제 방지
+5. **화자 구분 STT** — AssemblyAI/Deepgram PoC (필요 시)
+6. **다중 템플릿** — DOCX/PPTX 테마 선택 (회사별)
 
 **프로덕션·확장 (나중)**
 
-5. Phase E — 관제 인증·감사 로그·프로덕션 하드닝
-6. Render Disk 또는 외부 스토리지 (재시작 시 파일 유지)
-7. HWP/HWPX 읽기
-8. 사용자 인증·팀 권한·결제 (Out of Scope)
+7. Phase E — 관제 인증·감사 로그·프로덕션 하드닝
+8. Render Disk 또는 외부 스토리지 (재시작 시 파일 유지)
+9. HWP/HWPX 읽기
+10. 사용자 인증·팀 권한·결제 (Out of Scope)
+
+**완료 (2026-07-30)**
+
+- ~~요약 모델 업그레이드~~ — `OPENAI_SUMMARY_MODEL=gpt-4o`
+- ~~요약 프롬프트 강화~~ — 타입별 한국어 지시 + 문서/전사 모드
 
 **완료 (2026-07-14)**
 

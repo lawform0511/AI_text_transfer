@@ -114,7 +114,8 @@ git push origin main
 | 변수 | 필수 | 설명 |
 | --- | --- | --- |
 | `OPENAI_API_KEY` | ✅ | OpenAI API 키 |
-| `OPENAI_CHAT_MODEL` | ❌ | 기본 `gpt-4o-mini` |
+| `OPENAI_CHAT_MODEL` | ❌ | 기본 `gpt-4o-mini` (화자·OCR 등) |
+| `OPENAI_SUMMARY_MODEL` | ❌ | 기본 `gpt-4o` (요약·법률 시나리오) |
 | `PORT` | ❌ | Render 자동 주입 |
 
 ### frontend

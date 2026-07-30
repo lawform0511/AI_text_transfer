@@ -1,5 +1,26 @@
 # Development Log
 
+## 2026-07-30 (요약 품질 — 모델 업그레이드 + 프롬프트)
+
+### 모델 분리
+
+- `get_summary_model()` 추가 — 기본 `gpt-4o` (`OPENAI_SUMMARY_MODEL`)
+- `get_chat_model()` — 화자 분리·OCR 등 경량 작업은 `gpt-4o-mini` 유지
+- `render.yaml` / `.env.example`에 `OPENAI_SUMMARY_MODEL=gpt-4o` 반영
+
+### 프롬프트
+
+- `summary_service.py` — 한국어 system 규칙 + basic/meeting/decision/presentation 상세 지시
+- 문서(`document`) vs 전사(`transcript`) 모드별 추가 규칙
+- `max_tokens=4096`, timeout 180초
+- `legal_scenario_service.py` — 요약 모델 사용, 한국어 system, `max_tokens=8192`
+
+### 다음
+
+- 긴 문서 Map-Reduce, 법률 인용 fuzzy 검증
+
+---
+
 ## 2026-07-14 (코드 정리 · 전사 비동기 · UX 개선)
 
 ### 코드 정리

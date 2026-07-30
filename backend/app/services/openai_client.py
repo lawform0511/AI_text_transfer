@@ -12,7 +12,8 @@ BASE_DIR = Path(__file__).resolve().parents[2]
 load_dotenv(BASE_DIR / ".env", encoding="utf-8-sig")
 
 OPENAI_API_BASE = "https://api.openai.com/v1"
-DEFAULT_CHAT_MODEL = os.getenv("OPENAI_CHAT_MODEL", "gpt-4o-mini")
+DEFAULT_CHAT_MODEL = "gpt-4o-mini"
+DEFAULT_SUMMARY_MODEL = "gpt-4o"
 
 
 def _sanitize_api_key(raw_key: str) -> str:
@@ -49,7 +50,22 @@ def get_api_key() -> str:
 
 
 def get_chat_model() -> str:
-    return os.getenv("OPENAI_CHAT_MODEL", DEFAULT_CHAT_MODEL)
+    """일반 채팅·화자 분리·OCR 등 경량 작업용 모델."""
+    load_dotenv(BASE_DIR / ".env", encoding="utf-8-sig", override=True)
+    return os.getenv("OPENAI_CHAT_MODEL", DEFAULT_CHAT_MODEL).strip() or DEFAULT_CHAT_MODEL
+
+
+def get_summary_model() -> str:
+    """요약·법률 시나리오 전용 모델 (품질 우선).
+
+    OPENAI_SUMMARY_MODEL이 없으면 gpt-4o를 쓴다.
+    전사·화자 분리는 get_chat_model()(기본 mini)을 유지해 비용을 나눈다.
+    """
+    load_dotenv(BASE_DIR / ".env", encoding="utf-8-sig", override=True)
+    explicit = os.getenv("OPENAI_SUMMARY_MODEL", "").strip()
+    if explicit:
+        return explicit
+    return DEFAULT_SUMMARY_MODEL
 
 
 def _open_without_proxy(request: urllib.request.Request, timeout: int) -> urllib.request.addinfourl:

@@ -6,7 +6,7 @@ import json
 import re
 from typing import Any
 
-from app.services.openai_client import get_chat_model, post_json
+from app.services.openai_client import get_summary_model, post_json
 
 LEGAL_DISCLAIMER_TRANSCRIPT = (
     "본 문서는 AI가 전사문을 바탕으로 작성한 「상담·미팅 정리 및 가능 시나리오 초안」이며, "
@@ -500,8 +500,11 @@ def _build_messages(transcript: str, *, input_mode: str = "transcript") -> list[
         {
             "role": "system",
             "content": (
-                "You are a careful Korean dispute-case memo drafter. "
-                "Return JSON only. Never invent statutes, cases, dates, amounts, or facts.\n"
+                "당신은 한국어 분쟁·사건 정리 초안을 작성하는 신중한 보조 도구입니다. "
+                "JSON만 출력하세요. "
+                "원문에 없는 법조문·판례·날짜·금액·당사자·승패를 창작하지 마세요. "
+                "확인된 사실과 추측(시나리오)을 엄격히 분리하세요. "
+                "각 서술 필드는 불릿 키워드가 아니라 완결된 한국어 문어체 문장으로 작성하세요.\n"
                 f"Schema:\n{schema}\n\n{rules}"
             ),
         },
@@ -636,14 +639,18 @@ def generate_legal_scenario_summary(
     if not transcript.strip():
         raise ValueError("Transcript is empty.")
 
+    model = get_summary_model()
+
     payload = post_json(
         "/chat/completions",
         {
-            "model": get_chat_model(),
+            "model": model,
             "messages": _build_messages(transcript, input_mode=input_mode),
             "response_format": {"type": "json_object"},
             "temperature": 0.1,
+            "max_tokens": 8192,
         },
+        timeout=240,
     )
 
     choices = payload.get("choices", [])
@@ -657,5 +664,5 @@ def generate_legal_scenario_summary(
         raise RuntimeError("GPT legal scenario content is empty.")
 
     result = _parse_and_validate(content, transcript, input_mode=input_mode)
-    result["model"] = payload.get("model", get_chat_model())
+    result["model"] = payload.get("model", model)
     return result
