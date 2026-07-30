@@ -122,6 +122,22 @@ def _pdf_page_ocr_pymupdf(page: Any, *, tesseract_cmd: str) -> str:
         return ""
 
 
+def _ocr_install_hint() -> str:
+    if os.name == "nt":
+        return (
+            "OCR을 위해 Tesseract 설치가 필요합니다.\n"
+            "Windows: `winget install -e --id UB-Mannheim.TesseractOCR`\n"
+            "한국어 데이터: `powershell -ExecutionPolicy Bypass -File scripts\\install-tesseract-kor.ps1`\n"
+            "설치 후 백엔드 서버를 재시작하고 다시 시도하세요."
+        )
+
+    return (
+        "OCR을 위해 Tesseract가 서버에 설치되어 있어야 합니다.\n"
+        "Render 배포: backend/Dockerfile 이미지(tesseract-ocr 포함)로 재배포하세요.\n"
+        "로컬 Linux: `sudo apt-get install -y tesseract-ocr`"
+    )
+
+
 def _pdf_page_ocr_pytesseract(page: Any, *, tesseract_cmd: str) -> str:
     try:
         import fitz
@@ -190,10 +206,7 @@ def _extract_pdf(path: Path) -> str:
     if not tesseract_cmd:
         raise ValueError(
             "PDF에서 텍스트를 추출하지 못했습니다. 스캔본(이미지) PDF로 보입니다.\n"
-            "OCR을 위해 Tesseract 설치가 필요합니다.\n"
-            "Windows: `winget install -e --id UB-Mannheim.TesseractOCR`\n"
-            "한국어 데이터: `powershell -ExecutionPolicy Bypass -File scripts\\install-tesseract-kor.ps1`\n"
-            "설치 후 백엔드 서버를 재시작하고 다시 시도하세요."
+            f"{_ocr_install_hint()}"
         )
 
     raise ValueError(

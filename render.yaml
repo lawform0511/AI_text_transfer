@@ -4,11 +4,10 @@
 services:
   - type: web
     name: ai-text-transfer-api
-    runtime: python
+    runtime: docker
     plan: free
     rootDir: backend
-    buildCommand: pip install -r requirements.txt
-    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    dockerfilePath: ./Dockerfile
     healthCheckPath: /health
     envVars:
       - key: OPENAI_API_KEY
@@ -19,6 +18,8 @@ services:
         value: "3.12.0"
       - key: HWP_ENABLED
         value: "false"
+      - key: TESSDATA_PREFIX
+        value: /app/storage/tessdata
 
   - type: web
     name: ai-text-transfer-web
