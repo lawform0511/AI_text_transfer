@@ -10,6 +10,8 @@ from typing import Any
 
 from docx import Document
 
+from app.services.openai_ocr_service import ocr_pdf_page
+
 SUPPORTED_DOCUMENT_FORMATS: dict[str, str] = {
     ".pdf": "application/pdf",
     ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
@@ -132,10 +134,16 @@ def _ocr_install_hint() -> str:
         )
 
     return (
-        "OCR을 위해 Tesseract가 서버에 설치되어 있어야 합니다.\n"
-        "Render 배포: backend/Dockerfile 이미지(tesseract-ocr 포함)로 재배포하세요.\n"
-        "로컬 Linux: `sudo apt-get install -y tesseract-ocr`"
+        "로컬 Linux: `sudo apt-get install -y tesseract-ocr`\n"
+        "Render: OPENAI_API_KEY가 설정되어 있으면 Vision OCR을 자동 사용합니다."
     )
+
+
+def _pdf_page_ocr_openai(page: Any) -> str:
+    try:
+        return ocr_pdf_page(page, zoom=PDF_OCR_ZOOM)
+    except Exception:
+        return ""
 
 
 def _pdf_page_ocr_pytesseract(page: Any, *, tesseract_cmd: str) -> str:
@@ -190,15 +198,22 @@ def _extract_pdf(path: Path) -> str:
                 parts.append(f"[p.{page_number}]\n{layer_text}")
                 continue
 
-            if not tesseract_cmd:
-                continue
+            ocr_text = ""
+            ocr_tag = "[OCR]"
 
-            ocr_text = _pdf_page_ocr_pymupdf(page, tesseract_cmd=tesseract_cmd)
+            if tesseract_cmd:
+                ocr_text = _pdf_page_ocr_pymupdf(page, tesseract_cmd=tesseract_cmd)
+                if len(ocr_text) < MIN_OCR_TEXT_LEN:
+                    ocr_text = _pdf_page_ocr_pytesseract(page, tesseract_cmd=tesseract_cmd)
+
             if len(ocr_text) < MIN_OCR_TEXT_LEN:
-                ocr_text = _pdf_page_ocr_pytesseract(page, tesseract_cmd=tesseract_cmd)
+                openai_text = _pdf_page_ocr_openai(page)
+                if len(openai_text) >= MIN_OCR_TEXT_LEN:
+                    ocr_text = openai_text
+                    ocr_tag = "[OCR-AI]"
 
             if len(ocr_text) >= MIN_OCR_TEXT_LEN:
-                parts.append(f"[p.{page_number}][OCR]\n{ocr_text}")
+                parts.append(f"[p.{page_number}]{ocr_tag}\n{ocr_text}")
 
     if parts:
         return "\n\n".join(parts)
@@ -206,6 +221,8 @@ def _extract_pdf(path: Path) -> str:
     if not tesseract_cmd:
         raise ValueError(
             "PDF에서 텍스트를 추출하지 못했습니다. 스캔본(이미지) PDF로 보입니다.\n"
+            "Render: backend에 OPENAI_API_KEY가 설정되어 있는지 확인하세요 "
+            "(설정 시 Vision OCR 자동 사용).\n"
             f"{_ocr_install_hint()}"
         )
 
