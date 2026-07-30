@@ -33,11 +33,11 @@ services:
         fromService:
           type: web
           name: ai-text-transfer-api
-          property: host
+          property: url
       - key: NEXT_PUBLIC_USE_API_PROXY
         value: "false"
       - key: BACKEND_URL
         fromService:
           type: web
           name: ai-text-transfer-api
-          property: host
+          property: url

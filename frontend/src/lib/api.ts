@@ -1,4 +1,6 @@
 /** 터널(HTTPS) 주소 — LTE/외부 접속 시 같은 출처로 API 프록시 */
+import { normalizeBackendUrl } from "./backend-url";
+
 const TUNNEL_HOST_SUFFIXES = [
   ".ngrok-free.app",
   ".ngrok-free.dev",
@@ -7,7 +9,6 @@ const TUNNEL_HOST_SUFFIXES = [
   ".devtunnels.ms",
   ".loca.lt",
   ".ts.net",
-  ".onrender.com",
 ];
 
 function isTunnelHostname(hostname: string): boolean {
@@ -16,13 +17,13 @@ function isTunnelHostname(hostname: string): boolean {
 
 /**
  * API 베이스 URL.
- * - "" (빈 문자열): Next.js rewrites → 같은 도메인 /api, /health (LTE·터널 권장)
- * - http://host:8000: 사내망 IP 직접 접속
+ * - "" (빈 문자열): Next.js Route Handler → 같은 도메인 /api (LTE·터널·Render 프록시)
+ * - https://backend...: Render 등에서 백엔드 직접 호출
  */
 export function getApiBaseUrl(): string {
   const explicit = process.env.NEXT_PUBLIC_API_BASE_URL?.trim();
   if (explicit) {
-    return explicit.replace(/\/$/, "");
+    return normalizeBackendUrl(explicit);
   }
 
   if (process.env.NEXT_PUBLIC_USE_API_PROXY === "true") {
@@ -44,14 +45,28 @@ export function getApiBaseUrl(): string {
   return "http://localhost:8000";
 }
 
+/** Render·터널 — Route Handler로 같은 출처 /api 호출 */
+export function usesSameOriginApiProxy(): boolean {
+  return getApiBaseUrl() === "";
+}
+
+/** 연결 오류 메시지용 */
+export function describeApiTarget(): string {
+  if (usesSameOriginApiProxy()) {
+    return "API 프록시 (Render BACKEND_URL)";
+  }
+
+  return getApiBaseUrl();
+}
+
 /**
  * Next.js 프록시를 거치지 않는 백엔드 URL.
- * OCR·전사처럼 수 분 걸리는 요청은 프록시 타임아웃(socket hang up)을 피하기 위해 사용.
+ * 대용량·다중 파일 업로드, OCR·전사처럼 긴 요청에 사용.
  */
 export function getDirectApiBaseUrl(): string {
   const explicit = process.env.NEXT_PUBLIC_API_BASE_URL?.trim();
   if (explicit) {
-    return explicit.replace(/\/$/, "");
+    return normalizeBackendUrl(explicit);
   }
 
   if (typeof window !== "undefined") {
@@ -64,7 +79,7 @@ export function getDirectApiBaseUrl(): string {
   return "http://127.0.0.1:8000";
 }
 
-/** 장시간 API — 항상 백엔드(:8000) 직접 호출 */
+/** 장시간·대용량 API — 백엔드 직접 호출 */
 export function apiDirectUrl(path: string): string {
   const base = getDirectApiBaseUrl();
   const normalized = path.startsWith("/") ? path : `/${path}`;

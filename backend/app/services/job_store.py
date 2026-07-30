@@ -25,7 +25,13 @@ ALLOWED_STATUSES = {
     "failed",
 }
 
-SOURCE_TYPES = {"file_upload", "browser_record", "video_upload", "document_upload"}
+SOURCE_TYPES = {
+    "file_upload",
+    "browser_record",
+    "video_upload",
+    "document_upload",
+    "batch_upload",
+}
 
 
 def _now_iso() -> str:
@@ -75,7 +81,7 @@ def job_to_dict(job: Job) -> dict[str, Any]:
     content_type = audio.mime_type if audio else None
     size = audio.size_bytes if audio else 0
 
-    if job.source_type == "document_upload" and input_documents_data.get("files"):
+    if job.source_type in {"document_upload", "batch_upload"} and input_documents_data.get("files"):
         first_file = input_documents_data["files"][0]
         saved_path = first_file.get("storage_path")
         saved_filename = Path(saved_path).name if saved_path else None
@@ -223,24 +229,27 @@ def create_job(
         return job_to_dict(job)
 
 
-def _format_document_job_title(files: list[dict[str, Any]]) -> str:
+def _format_input_files_job_title(files: list[dict[str, Any]]) -> str:
     if not files:
-        return "문서 묶음"
+        return "파일 묶음"
 
-    first_name = str(files[0].get("original_filename", "문서")).strip()
+    first_name = str(files[0].get("original_filename", "파일")).strip()
     if len(files) == 1:
         return first_name
     return f"{first_name} 외 {len(files) - 1}건"
 
 
-def create_document_job(
+def create_input_files_job(
     *,
     files: list[dict[str, Any]],
+    source_type: str,
     job_id: str | None = None,
 ) -> dict[str, Any]:
-    """PDF·DOCX 다중 업로드 Job 생성."""
+    """PDF·DOCX·음성·영상 다중/혼합 업로드 Job 생성."""
     if not files:
-        raise ValueError("업로드할 문서가 없습니다.")
+        raise ValueError("업로드할 파일이 없습니다.")
+    if source_type not in SOURCE_TYPES:
+        raise ValueError(f"Unsupported source_type: {source_type}")
 
     resolved_job_id = job_id or uuid4().hex
     now = _now_iso()
@@ -256,9 +265,9 @@ def create_document_job(
     with get_db() as session:
         job = Job(
             id=resolved_job_id,
-            source_type="document_upload",
+            source_type=source_type,
             status="uploaded",
-            original_filename=_format_document_job_title(files),
+            original_filename=_format_input_files_job_title(files),
             created_at=now,
             updated_at=now,
         )
@@ -276,6 +285,30 @@ def create_document_job(
         session.refresh(job, attribute_names=["artifacts"])
 
         return job_to_dict(job)
+
+
+def create_document_job(
+    *,
+    files: list[dict[str, Any]],
+    job_id: str | None = None,
+) -> dict[str, Any]:
+    return create_input_files_job(
+        files=files,
+        source_type="document_upload",
+        job_id=job_id,
+    )
+
+
+def create_batch_job(
+    *,
+    files: list[dict[str, Any]],
+    job_id: str | None = None,
+) -> dict[str, Any]:
+    return create_input_files_job(
+        files=files,
+        source_type="batch_upload",
+        job_id=job_id,
+    )
 
 
 def save_job_extracted_audio(job_id: str, storage_path: str) -> dict[str, Any] | None:

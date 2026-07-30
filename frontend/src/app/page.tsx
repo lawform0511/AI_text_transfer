@@ -21,7 +21,16 @@ import {
   getPreviewText,
   sectionHasContent,
 } from "@/lib/job-preview";
-import { inferSourceTypeFromFile, UPLOAD_ACCEPT, classifySelectedFiles, MAX_DOCUMENT_FILES, type InputKind } from "@/lib/media";
+import {
+  describeSelectedFiles,
+  inferSourceTypeFromFile,
+  UPLOAD_ACCEPT,
+  classifySelectedFiles,
+  MAX_AUDIO_FILES,
+  MAX_BATCH_FILES,
+  MAX_VIDEO_FILES,
+  type InputKind,
+} from "@/lib/media";
 import {
   canUseMicrophoneRecording,
   getMicrophoneBlockedHelp,
@@ -82,9 +91,13 @@ function getProcessingLabel(
   }
 
   if (processingStep === "transcribing") {
-    return inputKind === "document"
-      ? "텍스트 추출 중... (스캔 PDF OCR은 수 분 걸릴 수 있습니다)"
-      : "음성·영상 텍스트 변환 중... (긴 파일은 수 분 걸릴 수 있습니다)";
+    if (inputKind === "document") {
+      return "텍스트 추출 중... (스캔 PDF OCR은 수 분 걸릴 수 있습니다)";
+    }
+    if (inputKind === "batch") {
+      return "혼합 파일 변환 중... (OCR·전사는 수 분 걸릴 수 있습니다)";
+    }
+    return "음성·영상 텍스트 변환 중... (긴 파일은 수 분 걸릴 수 있습니다)";
   }
 
   if (processingStep === "summarizing") {
@@ -261,27 +274,34 @@ export default function Home() {
 
     const classified = classifySelectedFiles(fileList);
 
-    if (classified.kind === "mixed") {
+    if (classified.kind === "invalid") {
       setSelectedFiles([]);
       setInputKind(null);
       setFileSource(null);
-      setProcessError("음성·영상과 문서(PDF·DOCX)는 함께 선택할 수 없습니다.");
+      setProcessError(classified.message);
       event.target.value = "";
       return;
     }
 
-    if (classified.kind === "document") {
-      if (classified.files.length > MAX_DOCUMENT_FILES) {
-        setSelectedFiles([]);
-        setInputKind(null);
-        setFileSource(null);
-        setProcessError(`문서는 최대 ${MAX_DOCUMENT_FILES}개까지 선택할 수 있습니다.`);
-        event.target.value = "";
-        return;
-      }
+    if (classified.kind === "empty") {
+      setSelectedFiles([]);
+      setInputKind(null);
+      setFileSource(null);
+      lastRecordingDurationRef.current = null;
+      return;
+    }
 
+    if (classified.kind === "document") {
       setInputKind("document");
       setFileSource("document_upload");
+      setSelectedFiles(classified.files);
+      lastRecordingDurationRef.current = null;
+      return;
+    }
+
+    if (classified.kind === "batch") {
+      setInputKind("batch");
+      setFileSource("batch_upload");
       setSelectedFiles(classified.files);
       lastRecordingDurationRef.current = null;
       return;
@@ -310,24 +330,28 @@ export default function Home() {
       setProcessingStep("uploading");
 
       let uploadData: UploadResponse;
+      const usesExtract = inputKind === "document" || inputKind === "batch";
 
-      if (inputKind === "document") {
+      if (inputKind === "document" || inputKind === "batch") {
         const formData = new FormData();
         for (const file of selectedFiles) {
           formData.append("files", file);
         }
 
-        const uploadResponse = await fetch(apiUrl("/api/upload/documents"), {
+        const uploadPath =
+          inputKind === "batch" ? "/api/upload/batch" : "/api/upload/documents";
+
+        const uploadResponse = await fetch(apiDirectUrl(uploadPath), {
           method: "POST",
           body: formData,
         });
 
         const uploadResult = await readJsonResponse<UploadResponse>(
           uploadResponse,
-          "문서 업로드에 실패했습니다.",
+          "파일 업로드에 실패했습니다.",
         );
         if (!uploadResult.ok) {
-          throw new Error(uploadResult.errorMessage ?? "문서 업로드에 실패했습니다.");
+          throw new Error(uploadResult.errorMessage ?? "파일 업로드에 실패했습니다.");
         }
         uploadData = uploadResult.data;
       } else {
@@ -344,7 +368,7 @@ export default function Home() {
           );
         }
 
-        const uploadResponse = await fetch(apiUrl("/api/upload"), {
+        const uploadResponse = await fetch(apiDirectUrl("/api/upload"), {
           method: "POST",
           body: formData,
         });
@@ -364,7 +388,7 @@ export default function Home() {
       setProcessingStep("transcribing");
 
       const textStepUrl = apiDirectUrl(
-        inputKind === "document"
+        usesExtract
           ? `/api/jobs/${uploadData.job.job_id}/extract`
           : `/api/jobs/${uploadData.job.job_id}/transcribe`,
       );
@@ -372,16 +396,16 @@ export default function Home() {
       const textStepResponse = await fetch(textStepUrl, { method: "POST" });
       const textStepResult = await readJsonResponse<TranscribeResponse>(
         textStepResponse,
-        inputKind === "document"
-          ? "문서 텍스트 추출에 실패했습니다."
+        usesExtract
+          ? "파일 텍스트 추출·변환에 실패했습니다."
           : "텍스트 변환에 실패했습니다.",
       );
 
       if (!textStepResult.ok) {
         throw new Error(
           textStepResult.errorMessage ??
-            (inputKind === "document"
-              ? "문서 텍스트 추출에 실패했습니다."
+            (usesExtract
+              ? "파일 텍스트 추출·변환에 실패했습니다."
               : "텍스트 변환에 실패했습니다."),
         );
       }
@@ -394,7 +418,13 @@ export default function Home() {
 
       if (needsTextPolling) {
         const pollMessages =
-          inputKind === "document"
+          inputKind === "batch"
+            ? {
+                failureMessage: "혼합 파일 변환에 실패했습니다.",
+                timeoutMessage:
+                  "혼합 파일 변환 시간이 초과되었습니다. OCR·전사는 수 분 걸릴 수 있습니다.",
+              }
+            : inputKind === "document"
             ? {
                 failureMessage: "문서 텍스트 추출에 실패했습니다.",
                 timeoutMessage:
@@ -576,6 +606,9 @@ export default function Home() {
         if (classified.kind === "document") {
           setInputKind("document");
           setFileSource("document_upload");
+        } else if (classified.kind === "batch") {
+          setInputKind("batch");
+          setFileSource("batch_upload");
         } else if (classified.kind === "media") {
           setInputKind("media");
           setFileSource(inferSourceTypeFromFile(classified.files[0]));
@@ -668,8 +701,9 @@ export default function Home() {
             <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
               <h2 className="text-lg font-semibold">1. 파일 선택 (음성·영상·문서)</h2>
               <p className="mt-1 text-sm text-slate-500">
-                음성·영상은 1개, 문서 파일은 최대 {MAX_DOCUMENT_FILES}개까지 선택할 수
-                있습니다. 음성·영상과 문서는 함께 선택할 수 없습니다.
+                총 최대 {MAX_BATCH_FILES}개 · 음성 {MAX_AUDIO_FILES}개 · 영상{" "}
+                {MAX_VIDEO_FILES}개 · PDF/DOCX 포함. 혼합 선택 가능. 단일
+                음성·영상 1개 또는 앱 녹음도 지원합니다.
               </p>
 
               <label
@@ -708,7 +742,7 @@ export default function Home() {
                     <button
                       type="button"
                       onClick={handleStartRecording}
-                      disabled={isProcessing || !recordingAllowed || inputKind === "document"}
+                      disabled={isProcessing || !recordingAllowed || inputKind === "document" || inputKind === "batch"}
                       className="w-full rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:bg-slate-300"
                     >
                       ● 녹음 시작
@@ -746,9 +780,11 @@ export default function Home() {
                 <div className="mt-4 space-y-2 rounded-lg bg-blue-50 p-4 text-sm">
                   <div className="flex items-center justify-between gap-3">
                     <p className="font-medium text-blue-900">
-                      {inputKind === "document"
-                        ? `선택된 문서 ${selectedFiles.length}개`
-                        : "선택된 파일"}
+                      {inputKind === "batch"
+                        ? describeSelectedFiles(selectedFiles)
+                        : inputKind === "document"
+                          ? `선택된 문서 ${selectedFiles.length}개`
+                          : "선택된 파일"}
                     </p>
                     <button
                       type="button"
@@ -772,7 +808,8 @@ export default function Home() {
                             {(file.size / 1024 / 1024).toFixed(2)} MB
                           </p>
                         </div>
-                        {inputKind === "document" && selectedFiles.length > 1 && (
+                        {(inputKind === "document" || inputKind === "batch") &&
+                          selectedFiles.length > 1 && (
                           <button
                             type="button"
                             onClick={() => removeSelectedFile(index)}

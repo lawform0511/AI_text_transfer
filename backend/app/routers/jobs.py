@@ -17,7 +17,7 @@ def read_jobs(
     if source_type and source_type not in SOURCE_TYPES:
         raise HTTPException(
             status_code=400,
-            detail="source_type은 file_upload, browser_record, video_upload만 가능합니다.",
+            detail="source_type은 file_upload, browser_record, video_upload, document_upload, batch_upload만 가능합니다.",
         )
 
     try:

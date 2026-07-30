@@ -41,7 +41,11 @@ def summarize_job(job_id: str, body: SummarizeRequest):
             detail="Unsupported summary type. Use basic, meeting, decision, presentation, or legal_scenario.",
         )
 
-    input_mode = "document" if job.get("source_type") == "document_upload" else "transcript"
+    input_mode = (
+        "document"
+        if job.get("source_type") in {"document_upload", "batch_upload"}
+        else "transcript"
+    )
 
     try:
         update_job_status(job_id, "summarizing")

@@ -112,7 +112,8 @@ export type SourceType =
   | "file_upload"
   | "browser_record"
   | "video_upload"
-  | "document_upload";
+  | "document_upload"
+  | "batch_upload";
 
 export type InputDocumentFile = {
   seq: number;
@@ -122,6 +123,7 @@ export type InputDocumentFile = {
   extension: string;
   size_bytes: number;
   content_type: string | null;
+  file_kind?: "document" | "audio" | "video";
 };
 
 export type InputDocumentsManifest = {

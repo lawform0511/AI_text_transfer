@@ -14,10 +14,10 @@ def extract_job_documents(job_id: str, background_tasks: BackgroundTasks):
     if not job:
         raise HTTPException(status_code=404, detail="작업 정보를 찾을 수 없습니다.")
 
-    if job.get("source_type") != "document_upload":
+    if job.get("source_type") not in {"document_upload", "batch_upload"}:
         raise HTTPException(
             status_code=400,
-            detail="문서 업로드 작업만 텍스트 추출할 수 있습니다.",
+            detail="문서·혼합 업로드 작업만 텍스트 추출할 수 있습니다.",
         )
 
     input_documents = job.get("input_documents") or {}
@@ -36,8 +36,13 @@ def extract_job_documents(job_id: str, background_tasks: BackgroundTasks):
         }
 
     if status == "transcribing" and not transcribing_is_stale(job):
+        in_progress = (
+            "혼합 파일"
+            if job.get("source_type") == "batch_upload"
+            else "문서 텍스트 추출"
+        )
         return {
-            "message": "문서 텍스트 추출이 진행 중입니다. OCR 처리에는 수 분 걸릴 수 있습니다.",
+            "message": f"{in_progress} 처리가 진행 중입니다. OCR·전사에는 수 분 걸릴 수 있습니다.",
             "job": job,
             "accepted": True,
         }
