@@ -35,7 +35,7 @@ services:
         fromService:
           type: web
           name: ai-text-transfer-api
-          property: host
+          property: url
       - key: NEXT_PUBLIC_USE_API_PROXY
         value: "false"
       - key: NEXT_PUBLIC_HWP_ENABLED
@@ -44,4 +44,4 @@ services:
         fromService:
           type: web
           name: ai-text-transfer-api
-          property: host
+          property: url

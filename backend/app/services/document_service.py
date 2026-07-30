@@ -50,7 +50,7 @@ def _format_prose_items(items: list[str], empty_text: str) -> list[str]:
 
 def _should_include_transcript_appendix(job: dict[str, Any]) -> bool:
     """업로드 원본 문서가 있는 경우 전사/추출 전문 부록은 생략."""
-    if job.get("source_type") == "document_upload":
+    if job.get("source_type") in {"document_upload", "batch_upload"}:
         return False
     return bool(job.get("transcript"))
 

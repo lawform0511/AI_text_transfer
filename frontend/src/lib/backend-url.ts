@@ -1,5 +1,4 @@
-/** Render fromService `url`이 `https://서비스명`만 줄 때 공개 URL로 보정 */
-function fixRenderPublicHost(hostname: string): string {
+/** Render fromService host/url 값을 공개 HTTPS URL로 보정 */function fixRenderPublicHost(hostname: string): string {
   if (!hostname.includes(".")) {
     return `${hostname}.onrender.com`;
   }

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from app.services.batch_extraction_service import extract_batch_bundle
 from app.services.document_extraction_service import extract_documents_bundle
 from app.services.job_store import get_job, save_job_transcript, update_job_status
 
@@ -13,11 +14,12 @@ def run_document_extract(job_id: str) -> None:
         if not job:
             return
 
-        if job.get("source_type") != "document_upload":
+        source_type = job.get("source_type")
+        if source_type not in {"document_upload", "batch_upload"}:
             update_job_status(
                 job_id,
                 "failed",
-                error_message="문서 업로드 작업만 텍스트 추출할 수 있습니다.",
+                error_message="문서·혼합 업로드 작업만 텍스트 추출할 수 있습니다.",
             )
             return
 
@@ -27,11 +29,14 @@ def run_document_extract(job_id: str) -> None:
             update_job_status(
                 job_id,
                 "failed",
-                error_message="저장된 문서 파일이 없습니다.",
+                error_message="저장된 파일이 없습니다.",
             )
             return
 
-        transcript = extract_documents_bundle(files)
+        if source_type == "batch_upload":
+            transcript = extract_batch_bundle(files)
+        else:
+            transcript = extract_documents_bundle(files)
         save_job_transcript(job_id, transcript)
     except Exception as error:
         update_job_status(job_id, "failed", error_message=str(error))

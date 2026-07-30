@@ -102,6 +102,7 @@ export const SOURCE_TYPE_LABELS: Record<SourceType, string> = {
   browser_record: "앱 녹음",
   video_upload: "영상 업로드",
   document_upload: "문서 업로드",
+  batch_upload: "혼합 업로드",
 };
 
 export const JOB_STATUS_LABELS: Record<JobStatus, string> = {
