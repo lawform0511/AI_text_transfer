@@ -54,6 +54,7 @@ AI_text_transfer는 음성 파일, 녹음 파일, 영상 파일 또는 화상회
 * database: SQLite 작업 이력 (`backend/storage/jobs.db`, 설계: `docs/DATABASE.md`)
 * deploy: Render (`render.yaml`, `docs/CLOUD_DEPLOY.md`)
 * docs: 프로젝트 기획 및 개발 문서 보관
+* 인수인계: [`docs/HANDOVER.md`](docs/HANDOVER.md)
 
 ## Data / DB Rules (설계)
 
