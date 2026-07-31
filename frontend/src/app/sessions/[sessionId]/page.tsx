@@ -5,9 +5,10 @@ import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { fetchSession } from "@/lib/session-api";
+import { formatDateTimeShort } from "@/lib/format";
 import { formatRecordingSeconds } from "@/lib/recording";
 import {
-  END_REASON_LABELS,
+  segmentEndReasonLabel,
   SESSION_STATUS_LABELS,
   SESSION_TYPE_LABELS,
   type MeetingSession,
@@ -53,8 +54,10 @@ export default function SessionDetailPage() {
                 {SESSION_STATUS_LABELS[session.status]} · 구간 {session.segment_count}개
               </p>
               <p className="mt-1 text-xs text-slate-500">
-                생성 {session.created_at}
-                {session.completed_at ? ` · 종료 ${session.completed_at}` : ""}
+                생성 {formatDateTimeShort(session.created_at)}
+                {session.completed_at
+                  ? ` · 종료 ${formatDateTimeShort(session.completed_at)}`
+                  : ""}
               </p>
               {session.status === "recording" && (
                 <Link
@@ -82,7 +85,7 @@ export default function SessionDetailPage() {
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <p className="font-medium">구간 #{segment.seq}</p>
                       <span className="text-xs text-slate-500">
-                        {END_REASON_LABELS[segment.end_reason]}
+                        {segmentEndReasonLabel(segment.end_reason, session.segment_slice_minutes)}
                       </span>
                     </div>
                     <p className="mt-1 text-xs text-slate-500">
@@ -90,7 +93,7 @@ export default function SessionDetailPage() {
                       {segment.recording_duration_sec != null
                         ? formatRecordingSeconds(segment.recording_duration_sec)
                         : "-"}{" "}
-                      · {segment.ended_at}
+                      · {formatDateTimeShort(segment.ended_at)}
                     </p>
                     <Link
                       href={`/jobs/${segment.job_id}`}

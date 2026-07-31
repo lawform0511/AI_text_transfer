@@ -1,4 +1,6 @@
 from collections.abc import Callable
+import os
+import sys
 from pathlib import Path
 
 from fastapi import APIRouter, HTTPException, Query
@@ -33,6 +35,17 @@ def download_document(job_id: str, format: str = Query(default="docx")):
         raise HTTPException(
             status_code=400,
             detail="지원하지 않는 형식입니다. docx, pptx, hwpx, hwp만 가능합니다.",
+        )
+
+    if doc_format == "hwp" and (
+        sys.platform != "win32" or os.getenv("HWP_ENABLED", "true").lower() == "false"
+    ):
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                "HWP 변환은 Windows + 한컴오피스(한글) 환경에서만 가능합니다. "
+                "배포 서버에서는 DOCX 또는 HWPX를 사용하세요."
+            ),
         )
 
     job = get_job(job_id) or load_job_from_disk(job_id)

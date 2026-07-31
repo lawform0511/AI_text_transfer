@@ -1,5 +1,7 @@
 import json
 import os
+import re
+import time
 import urllib.error
 import urllib.request
 import uuid
@@ -12,7 +14,15 @@ BASE_DIR = Path(__file__).resolve().parents[2]
 load_dotenv(BASE_DIR / ".env", encoding="utf-8-sig")
 
 OPENAI_API_BASE = "https://api.openai.com/v1"
-DEFAULT_CHAT_MODEL = os.getenv("OPENAI_CHAT_MODEL", "gpt-4o-mini")
+DEFAULT_CHAT_MODEL = "gpt-4o-mini"
+DEFAULT_SUMMARY_MODEL = "gpt-4o"
+
+# Rate limit(TPM/RPM) 시 재시도
+_RATE_LIMIT_RETRIES = 5
+_RATE_LIMIT_WAIT_RE = re.compile(
+    r"try again in\s+([0-9]+(?:\.[0-9]+)?)\s*s",
+    re.IGNORECASE,
+)
 
 
 def _sanitize_api_key(raw_key: str) -> str:
@@ -49,7 +59,24 @@ def get_api_key() -> str:
 
 
 def get_chat_model() -> str:
-    return os.getenv("OPENAI_CHAT_MODEL", DEFAULT_CHAT_MODEL)
+    """일반 채팅·화자 분리·OCR 등 경량 작업용 모델."""
+    load_dotenv(BASE_DIR / ".env", encoding="utf-8-sig", override=True)
+    return os.getenv("OPENAI_CHAT_MODEL", DEFAULT_CHAT_MODEL).strip() or DEFAULT_CHAT_MODEL
+
+
+def get_summary_model() -> str:
+    """요약·법률 시나리오 전용 모델 (품질 우선).
+
+    OPENAI_SUMMARY_MODEL이 없으면 gpt-4o를 쓴다.
+    법률 파이프라인은 OPENAI_LEGAL_MODEL이 있으면 그쪽을 우선한다
+    (`legal_pipeline.llm_util.get_legal_model`).
+    전사·화자 분리는 get_chat_model()(기본 mini)을 유지해 비용을 나눈다.
+    """
+    load_dotenv(BASE_DIR / ".env", encoding="utf-8-sig", override=True)
+    explicit = os.getenv("OPENAI_SUMMARY_MODEL", "").strip()
+    if explicit:
+        return explicit
+    return DEFAULT_SUMMARY_MODEL
 
 
 def _open_without_proxy(request: urllib.request.Request, timeout: int) -> urllib.request.addinfourl:
@@ -69,27 +96,61 @@ def _read_http_error(error: urllib.error.HTTPError) -> str:
         return raw.decode("utf-8", errors="replace")
 
 
+def _is_rate_limit_error(status: int, message: str) -> bool:
+    if status == 429:
+        return True
+    lower = (message or "").lower()
+    return "rate limit" in lower or "tokens per min" in lower or "tpm" in lower
+
+
+def _rate_limit_sleep_seconds(message: str, *, attempt: int) -> float:
+    """응답 메시지의 'try again in Xs'를 우선, 없으면 지수 백오프."""
+    match = _RATE_LIMIT_WAIT_RE.search(message or "")
+    if match:
+        return min(90.0, float(match.group(1)) + 1.5)
+    return min(60.0, 8.0 * (2**attempt))
+
+
+def _friendly_rate_limit_error(message: str) -> str:
+    return (
+        "OpenAI 사용량 한도(분당 토큰)에 걸렸습니다. "
+        "약 20~60초 후 다시 「변환 시작」을 눌러 주세요. "
+        f"(상세: {message})"
+    )
+
+
 def post_json(path: str, payload: dict[str, Any], *, timeout: int = 120) -> dict[str, Any]:
     api_key = get_api_key()
     body = json.dumps(payload).encode("utf-8")
+    last_message = ""
 
-    request = urllib.request.Request(
-        f"{OPENAI_API_BASE}{path}",
-        data=body,
-        method="POST",
-        headers={
-            "Authorization": f"Bearer {api_key}",
-            "Content-Type": "application/json",
-        },
-    )
+    for attempt in range(_RATE_LIMIT_RETRIES):
+        request = urllib.request.Request(
+            f"{OPENAI_API_BASE}{path}",
+            data=body,
+            method="POST",
+            headers={
+                "Authorization": f"Bearer {api_key}",
+                "Content-Type": "application/json",
+            },
+        )
+        try:
+            with _open_without_proxy(request, timeout=timeout) as response:
+                raw = response.read()
+            return json.loads(raw.decode("utf-8"))
+        except urllib.error.HTTPError as error:
+            last_message = _read_http_error(error)
+            if (
+                _is_rate_limit_error(error.code, last_message)
+                and attempt + 1 < _RATE_LIMIT_RETRIES
+            ):
+                time.sleep(_rate_limit_sleep_seconds(last_message, attempt=attempt))
+                continue
+            if _is_rate_limit_error(error.code, last_message):
+                raise RuntimeError(_friendly_rate_limit_error(last_message)) from error
+            raise RuntimeError(last_message) from error
 
-    try:
-        with _open_without_proxy(request, timeout=timeout) as response:
-            raw = response.read()
-    except urllib.error.HTTPError as error:
-        raise RuntimeError(_read_http_error(error)) from error
-
-    return json.loads(raw.decode("utf-8"))
+    raise RuntimeError(_friendly_rate_limit_error(last_message))
 
 
 def _build_multipart_body(
@@ -136,20 +197,31 @@ def post_multipart(
     api_key = get_api_key()
     body, boundary = _build_multipart_body(fields, files)
 
-    request = urllib.request.Request(
-        f"{OPENAI_API_BASE}{path}",
-        data=body,
-        method="POST",
-        headers={
-            "Authorization": f"Bearer {api_key}",
-            "Content-Type": f"multipart/form-data; boundary={boundary}",
-        },
-    )
+    last_message = ""
+    for attempt in range(_RATE_LIMIT_RETRIES):
+        request = urllib.request.Request(
+            f"{OPENAI_API_BASE}{path}",
+            data=body,
+            method="POST",
+            headers={
+                "Authorization": f"Bearer {api_key}",
+                "Content-Type": f"multipart/form-data; boundary={boundary}",
+            },
+        )
+        try:
+            with _open_without_proxy(request, timeout=timeout) as response:
+                raw = response.read()
+            return json.loads(raw.decode("utf-8"))
+        except urllib.error.HTTPError as error:
+            last_message = _read_http_error(error)
+            if (
+                _is_rate_limit_error(error.code, last_message)
+                and attempt + 1 < _RATE_LIMIT_RETRIES
+            ):
+                time.sleep(_rate_limit_sleep_seconds(last_message, attempt=attempt))
+                continue
+            if _is_rate_limit_error(error.code, last_message):
+                raise RuntimeError(_friendly_rate_limit_error(last_message)) from error
+            raise RuntimeError(last_message) from error
 
-    try:
-        with _open_without_proxy(request, timeout=timeout) as response:
-            raw = response.read()
-    except urllib.error.HTTPError as error:
-        raise RuntimeError(_read_http_error(error)) from error
-
-    return json.loads(raw.decode("utf-8"))
+    raise RuntimeError(_friendly_rate_limit_error(last_message))

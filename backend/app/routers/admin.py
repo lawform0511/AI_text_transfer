@@ -19,6 +19,7 @@ from app.services.delivery_service import (
 from app.services.job_store import get_job, job_to_dict, load_job_from_disk
 from app.services.media_service import ensure_transcription_source
 from app.services.review_workflow import REVIEW_STATUSES
+from app.services.session_pipeline import run_job_summarize, run_job_transcribe
 
 router = APIRouter(prefix="/api/admin", tags=["Admin"])
 
@@ -132,6 +133,39 @@ def admin_send_segment(segment_id: str):
         return send_segment_delivery(segment_id)
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error)) from error
+
+
+@router.post("/jobs/{job_id}/transcribe")
+def admin_transcribe_job(job_id: str):
+    try:
+        job = run_job_transcribe(job_id)
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
+    except Exception as error:
+        raise HTTPException(status_code=500, detail=str(error)) from error
+
+    if not job:
+        raise HTTPException(status_code=404, detail="Job not found.")
+    return {"message": "전사 완료", "job": job}
+
+
+class AdminSummarizeRequest(BaseModel):
+    session_type: str = Field(default="general_meeting")
+
+
+@router.post("/jobs/{job_id}/summarize")
+def admin_summarize_job(job_id: str, body: AdminSummarizeRequest = AdminSummarizeRequest()):
+    session_type = body.session_type
+    try:
+        job = run_job_summarize(job_id, session_type=session_type)
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
+    except Exception as error:
+        raise HTTPException(status_code=500, detail=str(error)) from error
+
+    if not job:
+        raise HTTPException(status_code=404, detail="Job not found.")
+    return {"message": "요약 완료", "job": job}
 
 
 @router.get("/jobs/{job_id}/audio")

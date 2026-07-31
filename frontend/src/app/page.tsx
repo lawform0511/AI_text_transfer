@@ -5,8 +5,17 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 import JobsTable from "@/components/JobsTable";
-import { apiDirectUrl, apiUrl, getApiBaseUrl, parseApiError, pollJobUntil, readJsonResponse } from "@/lib/api";
 import {
+  apiDirectUrl,
+  apiUrl,
+  describeApiTarget,
+  parseApiError,
+  pollJobUntil,
+  readJsonResponse,
+  wakeBackend,
+} from "@/lib/api";
+import {
+  CLOUD_DEPLOY_DOWNLOAD_HINT,
   DOWNLOAD_LOADING_LABELS,
   DOWNLOAD_OPTIONS,
   LEGAL_DISCLAIMER,
@@ -85,6 +94,7 @@ function getActiveProgressIndex(
 function getProcessingLabel(
   processingStep: ProcessingStep,
   inputKind: InputKind | null,
+  summaryType?: string,
 ): string {
   if (processingStep === "uploading") {
     return "업로드 중...";
@@ -101,6 +111,9 @@ function getProcessingLabel(
   }
 
   if (processingStep === "summarizing") {
+    if (summaryType === "legal_scenario") {
+      return "법률 보고서 생성 중... (사실원장→법령→보고서, 수 분 걸릴 수 있습니다)";
+    }
     return "GPT 요약 생성 중...";
   }
 
@@ -327,7 +340,9 @@ export default function Home() {
     }
 
     try {
+      // Render Free: 슬립 중인 api를 먼저 깨운 뒤 업로드
       setProcessingStep("uploading");
+      await wakeBackend();
 
       let uploadData: UploadResponse;
       const usesExtract = inputKind === "document" || inputKind === "batch";
@@ -469,7 +484,11 @@ export default function Home() {
     } catch (error) {
       if (error instanceof TypeError) {
         setProcessError(
-          `백엔드(${getApiBaseUrl()})에 연결할 수 없습니다. 백엔드를 0.0.0.0:8000으로 실행했는지 확인하세요.`,
+          error.message.includes("아직 응답하지 않습니다")
+            ? error.message
+            : `백엔드(${describeApiTarget()})에 연결할 수 없습니다. ` +
+                `Render Free는 잠든 뒤 깨는 데 최대 1분 걸립니다. ` +
+                `브라우저에서 ${describeApiTarget()}/health 를 연 뒤 다시 「변환 시작」을 누르세요.`,
         );
       } else if (error instanceof Error) {
         setProcessError(error.message);
@@ -510,7 +529,7 @@ export default function Home() {
       setJob(summarizeResult.data.job);
     } catch (error) {
       if (error instanceof TypeError) {
-        setProcessError(`백엔드(${getApiBaseUrl()})에 연결할 수 없습니다.`);
+        setProcessError(`백엔드(${describeApiTarget()})에 연결할 수 없습니다.`);
       } else if (error instanceof Error) {
         setProcessError(error.message);
       } else {
@@ -572,7 +591,7 @@ export default function Home() {
       setDownloadMessage(`다운로드 완료: ${filename}`);
     } catch (error) {
       if (error instanceof TypeError) {
-        setDownloadError(`백엔드(${getApiBaseUrl()})에 연결할 수 없습니다.`);
+        setDownloadError(`백엔드(${describeApiTarget()})에 연결할 수 없습니다.`);
       } else if (error instanceof Error) {
         setDownloadError(error.message);
       } else {
@@ -883,6 +902,11 @@ export default function Home() {
 
             <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
               <h2 className="text-lg font-semibold">3. 다운로드 형식 선택</h2>
+              {CLOUD_DEPLOY_DOWNLOAD_HINT ? (
+                <p className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                  {CLOUD_DEPLOY_DOWNLOAD_HINT}
+                </p>
+              ) : null}
               <div className="mt-4 grid grid-cols-2 gap-3">
                 {DOWNLOAD_OPTIONS.map((option) => (
                   <label
@@ -921,7 +945,7 @@ export default function Home() {
               disabled={isProcessing || !hasSelectedFiles || isRecording}
               className="w-full rounded-lg bg-black px-4 py-3 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:bg-gray-400"
             >
-              {getProcessingLabel(processingStep, inputKind)}
+              {getProcessingLabel(processingStep, inputKind, summaryType)}
             </button>
 
             {processError && (
@@ -1064,15 +1088,15 @@ export default function Home() {
           </section>
         </div>
 
-        <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-          <div className="flex flex-wrap items-center justify-between gap-3">
+        <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
+          <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
             <div>
               <h2 className="text-lg font-semibold">최근 작업</h2>
               <p className="mt-1 text-sm text-slate-500">
-                최근 10건입니다. 행을 클릭하면 상세 페이지에서 결과를 확인할 수 있습니다.
+                최근 10건입니다. 항목을 탭하면 상세 페이지에서 결과를 확인할 수 있습니다.
               </p>
             </div>
-            <div className="flex gap-2">
+            <div className="flex shrink-0 gap-2">
               <Link
                 href="/jobs"
                 className="rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50"

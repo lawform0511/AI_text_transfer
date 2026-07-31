@@ -163,3 +163,27 @@ export async function sendSegment(segmentId: string) {
   }
   return data;
 }
+
+export async function adminTranscribeJob(jobId: string) {
+  const response = await fetch(apiUrl(`/api/admin/jobs/${jobId}/transcribe`), {
+    method: "POST",
+  });
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(parseApiError(data, "전사 실패"));
+  }
+  return data as { message: string; job: import("./types").Job };
+}
+
+export async function adminSummarizeJob(jobId: string, sessionType: string) {
+  const response = await fetch(apiUrl(`/api/admin/jobs/${jobId}/summarize`), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ session_type: sessionType }),
+  });
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(parseApiError(data, "요약 실패"));
+  }
+  return data as { message: string; job: import("./types").Job };
+}

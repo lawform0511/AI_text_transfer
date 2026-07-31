@@ -96,6 +96,8 @@ export type LegalScenario = {
   required_documents?: string[];
   follow_up_tasks: string[];
   accuracy_warnings: string[];
+  /** DOCX 4부 전문 보고서 (legal-case-report 형식) */
+  case_report?: Record<string, unknown>;
 };
 
 export type DownloadFormat = "docx" | "pptx" | "hwpx" | "hwp";

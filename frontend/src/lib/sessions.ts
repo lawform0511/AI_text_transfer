@@ -1,6 +1,19 @@
-/** Phase B — 30분 구간 녹음 세션 */
+/** Phase B — 구간 녹음 세션 (길이: .env.local) */
 
-export const SEGMENT_SLICE_MINUTES = 30;
+function parseSliceMinutes(): number {
+  const raw = process.env.NEXT_PUBLIC_SEGMENT_SLICE_MINUTES?.trim();
+  if (!raw) {
+    return 30;
+  }
+  const value = Number.parseInt(raw, 10);
+  if (Number.isNaN(value) || value < 1 || value > 180) {
+    return 30;
+  }
+  return value;
+}
+
+/** 구간 길이(분). 테스트 시 frontend/.env.local 과 backend/.env 값을 같게 맞출 것 */
+export const SEGMENT_SLICE_MINUTES = parseSliceMinutes();
 export const SEGMENT_SLICE_SECONDS = SEGMENT_SLICE_MINUTES * 60;
 
 export type MeetingSessionStatus = "recording" | "completed";
@@ -42,9 +55,21 @@ export type SessionsListResponse = {
   sessions: MeetingSession[];
 };
 
-export const END_REASON_LABELS: Record<SegmentEndReason, string> = {
+export function segmentEndReasonLabel(
+  reason: SegmentEndReason,
+  sliceMinutes: number = SEGMENT_SLICE_MINUTES,
+): string {
+  if (reason === "auto_30min") {
+    return `${sliceMinutes}분 자동`;
+  }
+  return END_REASON_LABELS[reason];
+}
+
+export const END_REASON_LABELS: Record<
+  Exclude<SegmentEndReason, "auto_30min">,
+  string
+> = {
   manual: "수동 종료",
-  auto_30min: "30분 자동",
   session_end: "세션 종료",
 };
 
@@ -57,3 +82,7 @@ export const SESSION_STATUS_LABELS: Record<MeetingSessionStatus, string> = {
   recording: "녹음 중",
   completed: "종료",
 };
+
+export function formatSliceDurationLabel(minutes: number = SEGMENT_SLICE_MINUTES): string {
+  return `${minutes}분`;
+}

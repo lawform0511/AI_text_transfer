@@ -86,6 +86,48 @@ export function apiDirectUrl(path: string): string {
   return `${base}${normalized}`;
 }
 
+/**
+ * Render Free 슬립 깨우기. /health 를 여러 번 시도한다.
+ * 첫 요청은 30~90초 걸릴 수 있다.
+ */
+export async function wakeBackend(options?: {
+  attempts?: number;
+  timeoutMs?: number;
+}): Promise<void> {
+  const attempts = options?.attempts ?? 4;
+  const timeoutMs = options?.timeoutMs ?? 90_000;
+  let lastError: unknown;
+
+  for (let i = 0; i < attempts; i += 1) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const response = await fetch(apiDirectUrl("/health"), {
+        method: "GET",
+        cache: "no-store",
+        signal: controller.signal,
+      });
+      if (response.ok) {
+        return;
+      }
+      lastError = new Error(`health ${response.status}`);
+    } catch (error) {
+      lastError = error;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  const detail =
+    lastError instanceof Error ? lastError.message : "unknown";
+  throw new TypeError(
+    `백엔드(${describeApiTarget()})가 아직 응답하지 않습니다. ` +
+      `Render Free는 잠든 뒤 깨는 데 1분 걸릴 수 있습니다. ` +
+      `잠시 후 다시 시도하세요. (${detail})`,
+  );
+}
+
+
 /** API 경로. base가 ""이면 `/api/...` (프록시 모드) */
 export function apiUrl(path: string): string {
   const base = getApiBaseUrl();

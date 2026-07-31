@@ -13,25 +13,73 @@ export function formatRecordingDuration(sec: number | null): string {
   return formatDuration(sec);
 }
 
-export function formatDateTime(iso: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) {
-    return iso;
+const DISPLAY_TZ = "Asia/Seoul";
+
+/** DB·API ISO 문자열 → Date (타임존 없으면 UTC로 간주) */
+export function parseStoredDateTime(value: string): Date {
+  const raw = value.trim();
+  if (!raw) {
+    return new Date(NaN);
   }
-  return date.toLocaleString("ko-KR");
+
+  if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}/.test(raw)) {
+    return parseStoredDateTime(raw.replace(" ", "T"));
+  }
+
+  if (/[zZ]$/.test(raw) || /[+-]\d{2}:?\d{2}$/.test(raw)) {
+    return new Date(raw);
+  }
+
+  const normalized = raw.includes("T") ? raw : `${raw}T00:00:00`;
+  const withoutMs = normalized.replace(/\.\d+(?=[+-Z]|$)/, "");
+  return new Date(`${withoutMs}Z`);
 }
 
-/** 목록용: 연도·초 없이 MM-DD HH:mm */
-export function formatDateTimeShort(iso: string): string {
-  const date = new Date(iso);
+/** 연·초 없이 MM-DD HH:mm (한국 시간) */
+export function formatDateTimeShort(iso: string | null | undefined): string {
+  if (!iso) {
+    return "-";
+  }
+
+  const date = parseStoredDateTime(iso);
   if (Number.isNaN(date.getTime())) {
     return iso;
   }
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  const hours = String(date.getHours()).padStart(2, "0");
-  const minutes = String(date.getMinutes()).padStart(2, "0");
-  return `${month}-${day} ${hours}:${minutes}`;
+
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: DISPLAY_TZ,
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).formatToParts(date);
+
+  const pick = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((part) => part.type === type)?.value ?? "";
+
+  return `${pick("month")}-${pick("day")} ${pick("hour")}:${pick("minute")}`;
+}
+
+/** 상세 화면도 동일 형식 */
+export function formatDateTime(iso: string | null | undefined): string {
+  return formatDateTimeShort(iso);
+}
+
+export function formatDateTimeRange(
+  start: string | null | undefined,
+  end: string | null | undefined,
+): string {
+  if (!start && !end) {
+    return "-";
+  }
+  if (!start) {
+    return formatDateTimeShort(end);
+  }
+  if (!end) {
+    return formatDateTimeShort(start);
+  }
+  return `${formatDateTimeShort(start)} → ${formatDateTimeShort(end)}`;
 }
 
 export function stripFileExtension(filename: string): string {

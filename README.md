@@ -51,17 +51,25 @@
 
 > HWP는 DOCX를 만든 뒤 한글 COM(`pyhwpx`)으로 변환합니다. 한글이 없으면 HWP만 실패하고 DOCX/PPTX는 정상 동작합니다.
 
+## 인수인계
+
+담당자 변경·퇴사 시 **먼저 읽을 문서:**
+
+→ **[`HANDOVER.md`](HANDOVER.md)** (프로젝트 루트)  
+로컬 코드 인수 + 회사 계정으로 GitHub/Render/OpenAI **직접 셋업** 안내.
+
 ## 프로젝트 구조
 
 ```
 AI_text_transfer/
+├── HANDOVER.md        # 인수인계 (루트)
 ├── render.yaml        # Render Blueprint (backend + frontend)
 ├── frontend/          # Next.js 웹 UI
 │   └── src/app/
 ├── backend/           # FastAPI API
 │   ├── app/
 │   └── storage/       # jobs.db·업로드 (Render Free: 재배포 시 초기화 가능)
-├── docs/              # CLOUD_DEPLOY.md, DATABASE.md
+├── docs/              # CLOUD_DEPLOY.md, DATABASE.md 등
 ├── MOBILE_USAGE.txt
 ├── TODO.md
 └── README.md

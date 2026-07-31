@@ -452,14 +452,28 @@ def _add_bullets(document: Document, items: list[str], empty_text: str) -> None:
 
 
 def build_docx(job: dict[str, Any]) -> Path:
+    # 법률 시나리오 → 고정 4부 전문 보고서 DOCX
+    if job.get("summary_type") == "legal_scenario" and job.get("legal_scenario"):
+        from app.services.legal_case_report_docx import build_legal_case_report_docx
+        from app.services.legal_case_report_mapper import normalize_case_report
+
+        legal = job.get("legal_scenario") or {}
+        report = legal.get("case_report")
+        if not isinstance(report, dict) or not report.get("part1"):
+            report = normalize_case_report(report, legal=legal)
+        return build_legal_case_report_docx(job, report)
+
     document = Document()
     _configure_normal_style(document)
 
-    blocks = (
-        build_legal_document_text_blocks(job)
-        if job.get("summary_type") == "legal_scenario" and job.get("legal_scenario")
-        else build_document_text_blocks(job)
+    from app.services.docx_watermark import add_text_watermark, get_watermark_text
+
+    add_text_watermark(
+        document,
+        get_watermark_text(summary_type=str(job.get("summary_type") or "")),
     )
+
+    blocks = build_document_text_blocks(job)
 
     for index, (text, bold, justify) in enumerate(blocks):
         space_before = 10 if bold and index > 0 else 0

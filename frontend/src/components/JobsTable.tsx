@@ -33,35 +33,35 @@ export default function JobsTable({ jobs, onRowClick }: JobsTableProps) {
 
   return (
     <>
-      {/* 모바일: 세로 줄바꿈 없는 카드 목록 */}
-      <ul className="divide-y divide-slate-100 md:hidden">
+      {/* 모바일: 카드 목록 */}
+      <ul className="space-y-3 md:hidden">
         {jobs.map((item) => (
           <li key={item.job_id}>
             <button
               type="button"
               onClick={() => handleRowClick(item.job_id)}
-              className="w-full px-1 py-3 text-left transition hover:bg-slate-50"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 p-4 text-left transition active:bg-white"
             >
-              <div className="flex items-start justify-between gap-2">
-                <p className="min-w-0 flex-1 truncate font-medium text-slate-800">
+              <div className="flex items-start justify-between gap-3">
+                <p className="min-w-0 flex-1 truncate text-sm font-semibold leading-snug text-slate-900">
                   {stripFileExtension(item.original_filename)}
                 </p>
                 <JobStatusBadge status={item.status} />
               </div>
-              <p className="mt-1.5 flex flex-wrap items-center gap-x-2 text-xs text-slate-500">
-                <span className="whitespace-nowrap text-slate-600">
+              <p className="mt-3 flex flex-wrap items-center gap-x-2 text-xs text-slate-500">
+                <span className="whitespace-nowrap font-medium text-slate-700">
                   {SOURCE_TYPE_LABELS[item.source_type]}
                 </span>
                 <span aria-hidden className="text-slate-300">
                   ·
                 </span>
-                <span className="whitespace-nowrap">
+                <span className="whitespace-nowrap font-medium text-slate-700">
                   {formatRecordingDuration(item.recording_duration_sec)}
                 </span>
                 <span aria-hidden className="text-slate-300">
                   ·
                 </span>
-                <span className="whitespace-nowrap">
+                <span className="whitespace-nowrap font-medium text-slate-700">
                   {formatDateTimeShort(item.created_at)}
                 </span>
               </p>
@@ -70,16 +70,16 @@ export default function JobsTable({ jobs, onRowClick }: JobsTableProps) {
         ))}
       </ul>
 
-      {/* 데스크톱: 테이블 */}
+      {/* 태블릿·PC: 테이블 */}
       <div className="hidden overflow-x-auto md:block">
-        <table className="min-w-full text-left text-sm">
+        <table className="w-full min-w-[720px] text-left text-sm">
           <thead>
-            <tr className="border-b border-slate-200 text-slate-500 text-center whitespace-nowrap px-3 py-2 font-medium">
-              <th>파일명</th>
-              <th>입력</th>
-              <th>상태</th>
-              <th>녹음 길이</th>
-              <th>생성 시각</th>
+            <tr className="border-b border-slate-200 text-slate-500">
+              <th className="whitespace-nowrap px-3 py-2 font-medium">파일명</th>
+              <th className="whitespace-nowrap px-3 py-2 font-medium">입력</th>
+              <th className="whitespace-nowrap px-3 py-2 font-medium">상태</th>
+              <th className="whitespace-nowrap px-3 py-2 font-medium">녹음 길이</th>
+              <th className="whitespace-nowrap px-3 py-2 font-medium">생성 시각</th>
             </tr>
           </thead>
           <tbody>
@@ -87,21 +87,21 @@ export default function JobsTable({ jobs, onRowClick }: JobsTableProps) {
               <tr
                 key={item.job_id}
                 onClick={() => handleRowClick(item.job_id)}
-                className="text-center cursor-pointer border-b border-slate-100 transition hover:bg-slate-50"
+                className="cursor-pointer border-b border-slate-100 transition hover:bg-slate-50"
               >
-                <td className="text-left max-w-xs truncate px-3 py-2 font-medium text-slate-800">
+                <td className="max-w-[240px] truncate px-3 py-3 font-medium text-slate-800">
                   {stripFileExtension(item.original_filename)}
                 </td>
-                <td className="whitespace-nowrap px-3 py-2 text-slate-600">
+                <td className="whitespace-nowrap px-3 py-3 text-slate-600">
                   {SOURCE_TYPE_LABELS[item.source_type]}
                 </td>
-                <td className="whitespace-nowrap px-3 py-2">
+                <td className="whitespace-nowrap px-3 py-3">
                   <JobStatusBadge status={item.status} />
                 </td>
-                <td className="whitespace-nowrap px-3 py-2 text-slate-600">
+                <td className="whitespace-nowrap px-3 py-3 text-slate-600">
                   {formatRecordingDuration(item.recording_duration_sec)}
                 </td>
-                <td className="whitespace-nowrap px-3 py-2 text-slate-500">
+                <td className="whitespace-nowrap px-3 py-3 text-slate-500">
                   {formatDateTimeShort(item.created_at)}
                 </td>
               </tr>

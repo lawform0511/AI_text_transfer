@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import { fetchDeliveries, type DeliveryListItem } from "@/lib/deliveries-api";
+import { formatDateTimeShort } from "@/lib/format";
 
 export default function ResultsPage() {
   const [deliveries, setDeliveries] = useState<DeliveryListItem[]>([]);
@@ -52,7 +53,9 @@ export default function ResultsPage() {
                   <p className="mt-1 line-clamp-2 text-sm text-slate-600">
                     {item.summary_preview || "(요약 없음)"}
                   </p>
-                  <p className="mt-2 text-xs text-slate-400">발송 {item.sent_at}</p>
+                  <p className="mt-2 text-xs text-slate-400">
+                    발송 {formatDateTimeShort(item.sent_at)}
+                  </p>
                 </Link>
               </li>
             ))}

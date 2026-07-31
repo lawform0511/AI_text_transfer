@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 
 import {
+  CLOUD_DEPLOY_DOWNLOAD_HINT,
   DOWNLOAD_LOADING_LABELS,
   DOWNLOAD_OPTIONS,
   LEGAL_DISCLAIMER,
@@ -250,6 +251,12 @@ export default function JobResultPanel({ job, onJobUpdated }: JobResultPanelProp
 
       <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
         <h2 className="text-lg font-semibold">문서 다운로드</h2>
+
+        {CLOUD_DEPLOY_DOWNLOAD_HINT ? (
+          <p className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+            {CLOUD_DEPLOY_DOWNLOAD_HINT}
+          </p>
+        ) : null}
 
         {job.status === "completed" && job.summary ? (
           <div className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50/60 p-4">

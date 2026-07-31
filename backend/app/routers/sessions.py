@@ -1,10 +1,10 @@
 from pathlib import Path
 
-from fastapi import APIRouter, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, BackgroundTasks, File, Form, HTTPException, UploadFile
 from pydantic import BaseModel, Field
 
+from app.services.session_config import DEFAULT_SLICE_MINUTES, validate_slice_minutes
 from app.services.session_service import (
-    DEFAULT_SLICE_MINUTES,
     END_REASONS,
     SESSION_TYPES,
     add_segment_upload,
@@ -13,6 +13,8 @@ from app.services.session_service import (
     get_meeting_session,
     list_meeting_sessions,
 )
+from app.services.session_pipeline import process_segment_job
+
 from app.services.upload_config import ALLOWED_EXTENSIONS, MAX_FILE_SIZE, UPLOAD_DIR
 
 router = APIRouter(prefix="/api/sessions", tags=["Sessions"])
@@ -35,10 +37,14 @@ def start_session(body: CreateSessionRequest):
     if body.segment_slice_minutes != DEFAULT_SLICE_MINUTES:
         raise HTTPException(
             status_code=400,
-            detail=f"현재는 {DEFAULT_SLICE_MINUTES}분 구간만 지원합니다.",
+            detail=(
+                f"segment_slice_minutes는 서버 설정값 {DEFAULT_SLICE_MINUTES}분과 "
+                "같아야 합니다. (backend/.env SEGMENT_SLICE_MINUTES 확인)"
+            ),
         )
 
     try:
+        validate_slice_minutes(body.segment_slice_minutes)
         session = create_meeting_session(
             title=body.title,
             session_type=body.session_type,
@@ -65,6 +71,7 @@ def get_session(session_id: str):
 @router.post("/{session_id}/segments")
 async def upload_segment(
     session_id: str,
+    background_tasks: BackgroundTasks,
     file: UploadFile = File(...),
     recording_duration_sec: int | None = Form(default=None),
     end_reason: str = Form(default="manual"),
@@ -129,6 +136,12 @@ async def upload_segment(
     except ValueError as error:
         save_path.unlink(missing_ok=True)
         raise HTTPException(status_code=400, detail=str(error)) from error
+
+    background_tasks.add_task(
+        process_segment_job,
+        result["job"]["job_id"],
+        session_type=result.get("session_type", "general_meeting"),
+    )
 
     return {
         "message": f"구간 {result['seq']} 업로드 완료",

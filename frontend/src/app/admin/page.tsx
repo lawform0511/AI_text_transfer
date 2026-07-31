@@ -9,6 +9,7 @@ import {
   type AdminOverview,
   type AdminSession,
 } from "@/lib/admin-api";
+import { formatDateTimeShort } from "@/lib/format";
 
 export default function AdminPage() {
   const [overview, setOverview] = useState<AdminOverview | null>(null);
@@ -139,7 +140,7 @@ export default function AdminPage() {
                       .map(([k, v]) => `${k}:${v}`)
                       .join(" ")}
                   </td>
-                  <td className="p-2">{session.created_at}</td>
+                  <td className="p-2">{formatDateTimeShort(session.created_at)}</td>
                 </tr>
               ))}
             </tbody>

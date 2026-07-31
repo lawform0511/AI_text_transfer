@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-from datetime import datetime
 from typing import Any
 
 from sqlalchemy import select
@@ -15,8 +14,7 @@ from app.services.job_store import get_job, job_to_dict, save_job_approved_deliv
 from app.services.review_workflow import REVIEW_STATUS_LABELS
 
 
-def _now_iso() -> str:
-    return datetime.now().isoformat(timespec="seconds")
+from app.services.time_util import now_iso as _now_iso
 
 
 def _segment_dict(segment: MeetingSegment, *, include_job: bool = False) -> dict[str, Any]:
@@ -138,8 +136,22 @@ def send_segment_delivery(segment_id: str) -> dict[str, Any]:
         except json.JSONDecodeError as error:
             raise ValueError("검수 초안 JSON이 손상되었습니다.") from error
 
-        if not str(payload.get("summary", "")).strip():
-            raise ValueError("발송할 요약 내용이 없습니다.")
+        job = job_to_dict(segment.job) if segment.job else {}
+        summary_text = str(payload.get("summary", "")).strip()
+        if not summary_text:
+            summary_text = str(job.get("summary", "")).strip()
+        if not summary_text:
+            summary_text = str(job.get("transcript", "")).strip()
+        if not summary_text:
+            raise ValueError(
+                "발송할 내용이 없습니다. 전사·요약을 실행하거나 편집기에 요약을 입력하세요."
+            )
+        payload["summary"] = summary_text
+        if not payload.get("summary_type"):
+            payload["summary_type"] = job.get("summary_type") or "basic"
+        if payload.get("legal_scenario") is None and job.get("legal_scenario"):
+            payload["legal_scenario"] = job.get("legal_scenario")
+        segment.approved_summary_json = json.dumps(payload, ensure_ascii=False)
 
         now = _now_iso()
         job_id = segment.job_id
