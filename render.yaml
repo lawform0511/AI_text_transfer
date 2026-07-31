@@ -7,6 +7,8 @@ services:
     runtime: python
     plan: free
     rootDir: backend
+    # main 브랜치에 push되면 자동 배포
+    autoDeployTrigger: commit
     buildCommand: pip install -r requirements.txt
     startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
     healthCheckPath: /health
@@ -27,6 +29,7 @@ services:
     runtime: node
     plan: free
     rootDir: frontend
+    autoDeployTrigger: commit
     buildCommand: npm install && npm run build
     startCommand: npm run start
     envVars:
