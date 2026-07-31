@@ -7,7 +7,6 @@ import re
 from typing import Any
 
 from app.services.legal_case_report_mapper import normalize_case_report
-from app.services.openai_client import get_summary_model, post_json
 
 LEGAL_DISCLAIMER_TRANSCRIPT = (
     "본 문서는 AI가 전사문을 바탕으로 작성한 「상담·미팅 정리 및 가능 시나리오 초안」이며, "
@@ -707,33 +706,11 @@ def generate_legal_scenario_summary(
     *,
     input_mode: str = "transcript",
 ) -> dict[str, Any]:
-    if not transcript.strip():
-        raise ValueError("Transcript is empty.")
+    """법률 요약 — 설계서 5단계 파이프라인(ingest→ledger→law→content→validate).
 
-    model = get_summary_model()
+    1-pass 요약은 자료를 읽지 않고 제목만 부연하므로 사용하지 않는다.
+    레거시 `_build_messages` / `_parse_and_validate`는 디버그·비교용으로 유지한다.
+    """
+    from app.services.legal_pipeline import run_legal_report_pipeline
 
-    payload = post_json(
-        "/chat/completions",
-        {
-            "model": model,
-            "messages": _build_messages(transcript, input_mode=input_mode),
-            "response_format": {"type": "json_object"},
-            "temperature": 0.1,
-            "max_tokens": 16000,
-        },
-        timeout=300,
-    )
-
-    choices = payload.get("choices", [])
-    if not choices:
-        raise RuntimeError("GPT returned no legal scenario result.")
-
-    message = choices[0].get("message", {})
-    content = message.get("content", "")
-
-    if not isinstance(content, str) or not content.strip():
-        raise RuntimeError("GPT legal scenario content is empty.")
-
-    result = _parse_and_validate(content, transcript, input_mode=input_mode)
-    result["model"] = payload.get("model", model)
-    return result
+    return run_legal_report_pipeline(transcript, input_mode=input_mode)

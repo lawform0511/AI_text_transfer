@@ -67,7 +67,12 @@
 * [v] 요약 타입별 한국어 프롬프트·문서/전사 모드 규칙 강화 + `max_tokens`
 * [v] 법률 DOCX — 고정 4부 `legal-case-report` 형식 (`legal_case_report_docx.py`)
 * [v] 법률 인용 fuzzy 검증 완화 (OCR 부분 매칭)
-* [ ] 긴 문서 Map-Reduce(청크) 요약
+* [v] 법률 5단계 파이프라인 (ingest→ledger→law→content→validate) — `CURSOR_프롬프트_설계서.md`
+* [v] `.cursor/rules/legal-report.mdc` alwaysApply
+* [v] 법률 보고서 밀도 상향 — 목표 DOCX급(4주체·불리판례·인용·절차표·density_enrich)
+* [v] 육하원칙 서술 강제 — 핵심원인·쟁점·권고전략·실무코멘트 분량/형식 (`six_w.py`)
+* [ ] Stage2 웹 검색 연동(판례 실시간 확인) — 현재는 검증 카탈로그만
+* [ ] 긴 문서 Map-Reduce(청크) 요약 (일반 요약용; 법률 Stage1은 청크 병합 구현됨)
 
 ## Phase 6. 문서 생성
 

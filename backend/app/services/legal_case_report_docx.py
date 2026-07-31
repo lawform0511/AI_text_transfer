@@ -144,11 +144,22 @@ def _add_bullets(document: Document, items: list[str]) -> None:
         _add_para(document, "(공란 — 해당 항목 없음)", color=GRAY)
         return
     for item in items:
-        p = document.add_paragraph(style=None)
-        p.paragraph_format.left_indent = Cm(0.4)
-        p.paragraph_format.space_after = Pt(3)
-        run = p.add_run(f"• {item}")
-        _set_run_font(run, size_pt=10)
+        lines = [ln.strip() for ln in str(item).replace("\r\n", "\n").split("\n") if ln.strip()]
+        if not lines:
+            continue
+        # 첫 줄에 불릿, 이후 줄은 들여쓰기 본문(육하원칙 블록)
+        p0 = document.add_paragraph(style=None)
+        p0.paragraph_format.left_indent = Cm(0.35)
+        p0.paragraph_format.space_before = Pt(6)
+        p0.paragraph_format.space_after = Pt(2)
+        r0 = p0.add_run(f"• {lines[0]}")
+        _set_run_font(r0, size_pt=10, bold=lines[0].startswith("【") or lines[0][:2].endswith("순위") or "순위 —" in lines[0][:12])
+        for line in lines[1:]:
+            p = document.add_paragraph(style=None)
+            p.paragraph_format.left_indent = Cm(0.7)
+            p.paragraph_format.space_after = Pt(1)
+            run = p.add_run(line)
+            _set_run_font(run, size_pt=9.5)
 
 
 def _add_callout(document: Document, text: str, *, label: str | None = None) -> None:
@@ -223,18 +234,32 @@ def build_legal_case_report_docx(job: dict[str, Any], report: dict[str, Any]) ->
     document = Document()
     _configure_doc(document)
 
+    from app.services.docx_watermark import add_text_watermark, get_watermark_text
+
+    add_text_watermark(
+        document,
+        get_watermark_text(summary_type="legal_scenario"),
+    )
+
     title = report.get("title") or job.get("original_filename") or "법률 사건 시나리오·전략 보고서"
     subtitle = report.get("subtitle") or ""
+    site_line = str(report.get("site_line") or "").strip()
+    sources_line = str(report.get("sources_line") or "").strip()
     _add_para(document, title, bold=True, size=16, color=NAVY, space_after=6, justify=False)
     if subtitle:
         _add_para(document, subtitle, size=10, color=GRAY, space_after=4, justify=False)
-    _add_para(
-        document,
-        f"원본: {job.get('original_filename') or '-'}  ·  모델: {job.get('summary_model') or '-'}",
-        size=9,
-        color=GRAY,
-        justify=False,
-    )
+    if site_line:
+        _add_para(document, site_line, size=9.5, color=GRAY, space_after=2, justify=False)
+    if sources_line:
+        _add_para(document, f"작성기준 자료: {sources_line}", size=9, color=GRAY, space_after=2, justify=False)
+    else:
+        _add_para(
+            document,
+            f"원본: {job.get('original_filename') or '-'}  ·  모델: {job.get('summary_model') or '-'}",
+            size=9,
+            color=GRAY,
+            justify=False,
+        )
 
     part1 = report.get("part1") or {}
     _add_part_title(document, "제1부. 사건 시나리오 보고서 (법률적 분석 및 전략)", page_break=False)
@@ -251,6 +276,9 @@ def build_legal_case_report_docx(job: dict[str, Any], report: dict[str, Any]) ->
     )
 
     _add_section_heading(document, "3. 상대방 성명 및 지위")
+    opponent_intro = str(part1.get("opponent_intro") or "").strip()
+    if opponent_intro:
+        _add_para(document, opponent_intro)
     opponents = part1.get("opponents") or []
     if not opponents:
         _add_para(document, "(공란 — 상대방 정보 없음)", color=GRAY)
@@ -322,10 +350,13 @@ def build_legal_case_report_docx(job: dict[str, Any], report: dict[str, Any]) ->
         if body:
             _add_para(document, body)
         citation = str(issue.get("citation") or "").strip()
-        if citation:
-            _add_callout(document, citation, label="근거·법문·판례")
+        citation_title = str(issue.get("citation_title") or "").strip()
         application = str(issue.get("application") or "").strip()
-        if application:
+        if citation or citation_title:
+            label = citation_title or "근거·법문·판례"
+            parts = [p for p in (citation, f"▷ 적용: {application}" if application else "") if p]
+            _add_callout(document, "\n".join(parts) or label, label=label)
+        elif application:
             _add_para(document, f"▷ 적용: {application}", size=9.5, color=GRAY)
 
     remedy = part2.get("remedy_table") or []
@@ -362,9 +393,41 @@ def build_legal_case_report_docx(job: dict[str, Any], report: dict[str, Any]) ->
             justify=False,
         )
         _add_bullets(document, [str(x) for x in (step.get("bullets") or []) if str(x).strip()])
+        headers = step.get("grid_headers") or []
+        grid_rows = step.get("grid_rows") or []
+        if headers and grid_rows:
+            _add_grid_table(
+                document,
+                [str(h) for h in headers],
+                [[str(c) for c in row] for row in grid_rows if isinstance(row, list)],
+            )
         comment = str(step.get("comment") or "").strip()
         if comment:
             _add_callout(document, comment, label="실무 코멘트")
+
+    choice_table = part3.get("choice_table") or []
+    if choice_table:
+        _add_para(
+            document,
+            "선택지 비교",
+            bold=True,
+            size=10,
+            color=ACCENT,
+            space_before=10,
+            justify=False,
+        )
+        _add_grid_table(
+            document,
+            ["선택지", "장점", "단점·위험"],
+            [
+                [
+                    str(r.get("option", "")),
+                    str(r.get("pros", "")),
+                    str(r.get("cons", "")),
+                ]
+                for r in choice_table
+            ],
+        )
 
     part4 = report.get("part4") or {}
     _add_part_title(document, "제4부. 전략 요약 (실행 순서)")

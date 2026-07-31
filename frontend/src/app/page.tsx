@@ -93,6 +93,7 @@ function getActiveProgressIndex(
 function getProcessingLabel(
   processingStep: ProcessingStep,
   inputKind: InputKind | null,
+  summaryType?: string,
 ): string {
   if (processingStep === "uploading") {
     return "업로드 중...";
@@ -109,6 +110,9 @@ function getProcessingLabel(
   }
 
   if (processingStep === "summarizing") {
+    if (summaryType === "legal_scenario") {
+      return "법률 보고서 생성 중... (사실원장→법령→보고서, 수 분 걸릴 수 있습니다)";
+    }
     return "GPT 요약 생성 중...";
   }
 
@@ -934,7 +938,7 @@ export default function Home() {
               disabled={isProcessing || !hasSelectedFiles || isRecording}
               className="w-full rounded-lg bg-black px-4 py-3 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:bg-gray-400"
             >
-              {getProcessingLabel(processingStep, inputKind)}
+              {getProcessingLabel(processingStep, inputKind, summaryType)}
             </button>
 
             {processError && (

@@ -466,6 +466,13 @@ def build_docx(job: dict[str, Any]) -> Path:
     document = Document()
     _configure_normal_style(document)
 
+    from app.services.docx_watermark import add_text_watermark, get_watermark_text
+
+    add_text_watermark(
+        document,
+        get_watermark_text(summary_type=str(job.get("summary_type") or "")),
+    )
+
     blocks = build_document_text_blocks(job)
 
     for index, (text, bold, justify) in enumerate(blocks):

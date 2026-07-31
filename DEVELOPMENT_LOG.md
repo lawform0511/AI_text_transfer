@@ -1,5 +1,52 @@
 # Development Log
 
+## 2026-07-31 (DOCX 워터마크)
+
+- `docx_watermark.py` — 헤더 VML 대각선 워터마크
+- 법률 DOCX 기본: `본 문서는 AI수집 자료이며 법률문서로 사용할 수 없습니다`
+- `DOCX_WATERMARK_TEXT`로 문구 변경, `off`면 비활성
+- `legal_case_report_docx` / `document_service.build_docx` 연동
+
+---
+
+## 2026-07-31 (육하원칙 서술 강제)
+
+- 핵심원인·쟁점·권고전략·실무코멘트가 한 문장으로 끝나던 문제 대응
+- `six_w.py` — 누가/언제/어디서/무엇을/왜/어떻게 템플릿 확장
+- `content_service`·`validate`·`density_enrich`·DOCX 불릿 멀티라인 렌더
+- `.cursor/rules/legal-report.mdc` R9 추가
+
+---
+
+## 2026-07-31 (법률 보고서 밀도 — 목표 DOCX 수준)
+
+목표: `넥스티엘_C1상가_분양_허위고지_사건_시나리오_보고서.docx` 수준의 분량·인용·4주체·불리판례·절차표.
+
+- `law_library` — 2025다219673(불리)·2005다5812·2004다48515 및 표시광고·민법·건축물분양 조문 확장
+- `content_service` — 12000자급 밀도 강제, 인용은행·모순/패턴 우선 주입
+- `density_enrich` — LLM이 얇게 나와도 ledger/law로 원인·쟁점콜아웃·구제경로·6 Step·8단계표 보강
+- `validate` — 불리선례·원문인용부호·쟁점6+·구제6+ 등 상향
+- DOCX — site/sources 표지, opponent_intro, citation_title 콜아웃, Step grid, 선택지 표
+
+---
+
+## 2026-07-31 (법률 5단계 파이프라인 — 설계서 반영)
+
+`CURSOR_프롬프트_설계서.md` 기준으로 1-pass 법률 요약을 폐기하고 단계 분리.
+
+- `.cursor/rules/legal-report.mdc` — R1~R8 alwaysApply
+- `backend/app/services/legal_pipeline/`
+  - Stage0 `ingest_gate` — 200자 미만 중단 (`LEGAL_MIN_SOURCE_CHARS`)
+  - Stage1 `ledger_service` — 원문 인용·성질·모순·패턴 (법률 판단 금지, 청크 병합)
+  - Stage2 `law_service` + `law_library` — 카탈로그만 인용(사건번호 창작 금지), 불리 선례 강제
+  - Stage3 `content_service` — ledger+law만으로 case_report
+  - Stage4 `validate` — 금지어·조문·분량·동어반복 등, 실패 시 1회 재작성
+- `generate_legal_scenario_summary` → `run_legal_report_pipeline`
+- env: `OPENAI_LEGAL_MODEL`, `LEGAL_REPORT_STRICT`
+- 한계: Stage2 웹 검색 미연동(카탈로그). 법률 요약은 LLM 다중 호출이라 수 분 소요.
+
+---
+
 ## 2026-07-31 (법률 DOCX — 4부 보고서 형식)
 
 - `legal_case_report_docx.py` — 제1~4부 고정 형식 DOCX (남색 표·콜아웃·맑은 고딕)
