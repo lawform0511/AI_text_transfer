@@ -147,7 +147,7 @@ def _add_bullets(document: Document, items: list[str]) -> None:
         lines = [ln.strip() for ln in str(item).replace("\r\n", "\n").split("\n") if ln.strip()]
         if not lines:
             continue
-        # 첫 줄에 불릿, 이후 줄은 들여쓰기 본문(육하원칙 블록)
+        # 첫 줄에 불릿, 이후 줄은 들여쓰기 본문(다문장 단락)
         p0 = document.add_paragraph(style=None)
         p0.paragraph_format.left_indent = Cm(0.35)
         p0.paragraph_format.space_before = Pt(6)

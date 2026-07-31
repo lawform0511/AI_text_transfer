@@ -10,7 +10,8 @@ from app.services.legal_pipeline.six_w import (
     expand_comment,
     expand_issue_fields,
     expand_strategy_item,
-    looks_like_six_w,
+    has_narrative_density,
+    strip_six_w_labels,
 )
 
 
@@ -118,7 +119,9 @@ def enrich_case_report(
             )
     # 짧은 항목 재확장
     part1["dispute_causes"] = [
-        c if (looks_like_six_w(c) and len(c) >= 200) else expand_cause_from_text(c, ledger=ledger)
+        strip_six_w_labels(c)
+        if has_narrative_density(c, min_len=200)
+        else expand_cause_from_text(c, ledger=ledger)
         for c in expanded_causes[:10]
     ]
 
@@ -351,15 +354,18 @@ def enrich_case_report(
             {
                 "title": "Step 1. 원본 증거의 보전 및 무결성 확보",
                 "bullets": [
-                    "무엇을: 카카오톡·문자 원본 대화방·내보내기(txt)·통신사 수신내역을 확보한다",
-                    "어디서: 단말기 원본 및 백업 매체에 보관하고 차단 화면은 일시가 보이게 촬영한다",
-                    "왜: 캡처만으로는 조작 다툼이 생기고 소송에서 증거능력이 흔들린다",
+                    "카카오톡·문자 원본 대화방·내보내기(txt)·통신사 수신내역을 확보한다",
+                    "단말기 원본 및 백업 매체에 보관하고, 차단 화면은 일시가 보이게 촬영한다",
+                    "캡처만으로는 조작 다툼이 생기고 소송에서 증거능력이 흔들린다",
                 ],
                 "comment": "",
             },
             {
                 "title": "Step 2. 계약 관계 서류의 수집",
-                "bullets": ["무엇을: 아래 표 자료를 수집한다", "어디서: 의뢰인 보관분·등기소·구청·금융기관", "왜: 당사자·반환의무자·위약·광고 불일치를 확정하기 위함"],
+                "bullets": [
+                    "아래 표 자료를 의뢰인 보관분·등기소·구청·금융기관에서 수집한다",
+                    "당사자·반환의무자·위약·광고 불일치를 확정하기 위함이다",
+                ],
                 "grid_headers": ["자료", "취득 경로", "확인 목적"],
                 "grid_rows": grid_rows,
                 "comment": "",
@@ -367,33 +373,36 @@ def enrich_case_report(
             {
                 "title": "Step 3. 내용증명 발송 (취소 의사표시의 확정)",
                 "bullets": [
-                    "무엇을: 민법 제110조 취소 의사표시·반환 최고를 내용증명으로 발송한다",
-                    "언제: 민법 제146조 행사기간(추인할 수 있는 날부터 3년) 내 조속히",
-                    "왜: 도달 시점을 확정하고 상대방 회신을 증거로 남기기 위함",
+                    "민법 제110조 취소 의사표시·반환 최고를 내용증명으로 발송한다",
+                    "민법 제146조 행사기간(추인할 수 있는 날부터 3년) 내 조속히 진행한다",
+                    "도달 시점을 확정하고 상대방 회신을 증거로 남긴다",
                 ],
                 "comment": "내용증명은 취소권 행사 증거이자 상대방 회신을 유도하는 장치다.",
             },
             {
                 "title": "Step 4. 소 제기 및 사실조회 신청",
                 "bullets": [
-                    "무엇을: 주위적 취소·반환 / 예비적 표시광고·민법 손배 병합",
-                    "어디서: 합의관할·보통재판적을 확인한 관할 법원",
-                    "어떻게: 금융기관·임차 법인·구청 사실조회로 허위를 객관화한다",
+                    "주위적으로 취소·반환, 예비적으로 표시광고·민법 손해배상을 병합한다",
+                    "합의관할·보통재판적을 확인한 관할 법원에 제기한다",
+                    "금융기관·임차 법인·구청 사실조회로 허위를 객관화한다",
                 ],
                 "comment": "",
             },
             {
                 "title": "Step 5. 병행 조치 — 행정·형사",
                 "bullets": [
-                    "무엇을: 공정위 신고·실증 요구, 구청 건축물분양법 조사 요청",
-                    "언제: 민사 사실조회로 허위성 윤곽이 나온 뒤 형사고소 시기를 조절",
-                    "왜: 행정·수사 자료가 민사 입증을 보강하되 조기 불송치 리스크를 피한다",
+                    "공정위 신고·실증 요구, 구청 건축물분양법 조사 요청을 검토한다",
+                    "민사 사실조회로 허위성 윤곽이 나온 뒤 형사고소 시기를 조절한다",
+                    "행정·수사 자료가 민사 입증을 보강하되 조기 불송치 리스크를 피한다",
                 ],
                 "comment": "",
             },
             {
                 "title": "Step 6. 선택지 비교",
-                "bullets": ["무엇을: 취소 강행·손배만·공동소송·전매·협상 해약을 비교한다", "왜: 전략 선택이 추인·위약·입증 부담을 동시에 좌우한다"],
+                "bullets": [
+                    "취소 강행·손배만·공동소송·전매·협상 해약을 비교한다",
+                    "전략 선택이 추인·위약·입증 부담을 동시에 좌우한다",
+                ],
                 "comment": "전매를 진행하면 법정추인으로 취소 주장이 봉쇄될 수 있으므로 이의 유보·취소 의사표시를 선행한다.",
             },
         ]
@@ -504,12 +513,15 @@ def enrich_case_report(
             "승소 또는 회수를 보장하지 아니하며, 실제 법적 조치는 담당 변호사의 최종 검토를 거쳐 진행되어야 한다."
         )
 
-    # 최종 패스: 실무 코멘트·쟁점·권고전략 육하/분량 강제
+    # 최종 패스: 실무 코멘트·쟁점·권고전략 분량 보강 + 육하 라벨 제거
     final_steps = []
     for step in part3.get("steps") or []:
         if not isinstance(step, dict):
             continue
         step = dict(step)
+        bullets = step.get("bullets") or []
+        if isinstance(bullets, list):
+            step["bullets"] = [strip_six_w_labels(str(b)) for b in bullets]
         step["comment"] = expand_comment(
             str(step.get("comment") or ""),
             step_title=str(step.get("title") or "Step"),
@@ -526,7 +538,8 @@ def enrich_case_report(
         for idx, s in enumerate(part2.get("strategy_bullets") or [], start=1)
     ][:5]
     part1["dispute_causes"] = [
-        c if (looks_like_six_w(str(c)) and len(str(c)) >= 200)
+        strip_six_w_labels(str(c))
+        if has_narrative_density(str(c), min_len=200)
         else expand_cause_from_text(str(c), ledger=ledger)
         for c in (part1.get("dispute_causes") or [])
     ]

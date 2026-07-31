@@ -65,13 +65,12 @@ def validate_case_report(
     causes = part1.get("dispute_causes") or []
     if len(causes) < 6:
         errors.append(f"S2: dispute_causes {len(causes)}개 < 6")
-    short_causes = [
-        i for i, c in enumerate(causes) if len(str(c)) < 200 or "누가:" not in str(c)
-    ]
+    short_causes = [i for i, c in enumerate(causes) if len(str(c).strip()) < 200]
     if short_causes:
         errors.append(
-            f"S2b: dispute_causes 육하원칙/분량 미달 항목 {len(short_causes)}개 "
-            f"(각 200자+ 및 누가/언제/어디서/무엇을/왜/어떻게)"
+            f"S2b: dispute_causes 분량 미달 항목 {len(short_causes)}개 "
+            f"(각 200자+ — 주체·시기·매체·행위·동기·수법이 문장으로 드러날 것. "
+            f"'누가:' 라벨 강제 아님)"
         )
 
     dispute_start = str(part1.get("dispute_start") or "")
