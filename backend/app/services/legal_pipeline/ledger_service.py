@@ -204,7 +204,7 @@ def _extract_chunk(chunk: str, *, chunk_label: str) -> dict[str, Any]:
     parsed, _model = chat_json(
         [{"role": "system", "content": system}, {"role": "user", "content": user}],
         temperature=0,
-        max_tokens=8192,
+        max_tokens=12288,
     )
     return _normalize_ledger(parsed)
 
