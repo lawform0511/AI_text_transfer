@@ -12,6 +12,7 @@ import {
   parseApiError,
   pollJobUntil,
   readJsonResponse,
+  wakeBackend,
 } from "@/lib/api";
 import {
   CLOUD_DEPLOY_DOWNLOAD_HINT,
@@ -339,7 +340,9 @@ export default function Home() {
     }
 
     try {
+      // Render Free: 슬립 중인 api를 먼저 깨운 뒤 업로드
       setProcessingStep("uploading");
+      await wakeBackend();
 
       let uploadData: UploadResponse;
       const usesExtract = inputKind === "document" || inputKind === "batch";
@@ -481,7 +484,11 @@ export default function Home() {
     } catch (error) {
       if (error instanceof TypeError) {
         setProcessError(
-          `백엔드(${describeApiTarget()})에 연결할 수 없습니다. Render면 BACKEND_URL·backend 서비스 상태를 확인하세요.`,
+          error.message.includes("아직 응답하지 않습니다")
+            ? error.message
+            : `백엔드(${describeApiTarget()})에 연결할 수 없습니다. ` +
+                `Render Free는 잠든 뒤 깨는 데 최대 1분 걸립니다. ` +
+                `브라우저에서 ${describeApiTarget()}/health 를 연 뒤 다시 「변환 시작」을 누르세요.`,
         );
       } else if (error instanceof Error) {
         setProcessError(error.message);
