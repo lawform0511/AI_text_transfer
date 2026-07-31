@@ -22,7 +22,8 @@ def chat_json(
     messages: list[dict[str, str]],
     *,
     temperature: float,
-    max_tokens: int = 16000,
+    # TPM 한도(예: 30k)에서 한 요청이 너무 크게 잡히지 않도록 기본값 하향
+    max_tokens: int = 8192,
     timeout: int = 360,
     model: str | None = None,
 ) -> tuple[dict[str, Any], str]:

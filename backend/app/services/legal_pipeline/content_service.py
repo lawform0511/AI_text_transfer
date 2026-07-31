@@ -173,7 +173,7 @@ def build_content(
             {"role": "user", "content": user},
         ],
         temperature=0.2,
-        max_tokens=16000,
+        max_tokens=8192,
     )
     parsed["_model"] = model
     return parsed

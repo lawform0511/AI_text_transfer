@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import time
 from typing import Any
 
 from app.services.legal_case_report_mapper import normalize_case_report
@@ -14,9 +15,17 @@ from app.services.legal_pipeline.ledger_service import extract_ledger
 from app.services.legal_pipeline.llm_util import get_legal_model
 from app.services.legal_pipeline.validate import format_errors, validate_case_report
 
+# 연속 gpt-4o 호출이 TPM(분당 토큰)에 몰리지 않도록 Stage 사이 대기
+_STAGE_PAUSE_SEC = float(os.getenv("LEGAL_STAGE_PAUSE_SEC", "12") or "12")
+
 
 def _strict_mode() -> bool:
     return os.getenv("LEGAL_REPORT_STRICT", "").strip().lower() in {"1", "true", "yes"}
+
+
+def _pause_between_stages() -> None:
+    if _STAGE_PAUSE_SEC > 0:
+        time.sleep(_STAGE_PAUSE_SEC)
 
 
 def _derive_from_ledger(ledger: dict[str, Any]) -> dict[str, Any]:
@@ -78,9 +87,11 @@ def run_legal_report_pipeline(
 
     # Stage 1
     ledger = extract_ledger(transcript)
+    _pause_between_stages()
 
     # Stage 2
     law = build_law_json(ledger)
+    _pause_between_stages()
 
     # Stage 3 (+ enrich + optional retry after Stage 4 fail)
     content = build_content(ledger, law)
@@ -94,6 +105,7 @@ def run_legal_report_pipeline(
     retried = False
     if validation_errors:
         retried = True
+        _pause_between_stages()
         content = build_content(
             ledger,
             law,
