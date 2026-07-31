@@ -6,6 +6,7 @@ import json
 import re
 from typing import Any
 
+from app.services.legal_case_report_mapper import normalize_case_report
 from app.services.openai_client import get_summary_model, post_json
 
 LEGAL_DISCLAIMER_TRANSCRIPT = (
@@ -85,14 +86,38 @@ def _normalize_participants(raw: Any) -> list[dict[str, str]]:
     return participants
 
 
+def _normalize_for_quote_match(text: str) -> str:
+    """OCR·띄어쓰기 오차를 줄이기 위한 정규화."""
+    cleaned = re.sub(r"\s+", "", text)
+    cleaned = re.sub(r"[^\w가-힣]", "", cleaned, flags=re.UNICODE)
+    return cleaned.lower()
+
+
 def _quote_in_transcript(quote: str, transcript: str) -> bool:
     if not quote:
         return False
     if quote in transcript:
         return True
-    compact_quote = re.sub(r"\s+", "", quote)
-    compact_transcript = re.sub(r"\s+", "", transcript)
-    return compact_quote in compact_transcript
+
+    compact_quote = _normalize_for_quote_match(quote)
+    compact_transcript = _normalize_for_quote_match(transcript)
+    if not compact_quote:
+        return False
+    if compact_quote in compact_transcript:
+        return True
+
+    # OCR 깨짐 대비: 인용문의 핵심 조각(8자+)이 원문에 있으면 부분 매칭
+    if len(compact_quote) >= 16:
+        mid = len(compact_quote) // 2
+        chunks = [
+            compact_quote[:12],
+            compact_quote[mid - 6 : mid + 6],
+            compact_quote[-12:],
+        ]
+        hits = sum(1 for chunk in chunks if len(chunk) >= 8 and chunk in compact_transcript)
+        return hits >= 2
+
+    return False
 
 
 def _normalize_confirmed_facts(
@@ -114,20 +139,20 @@ def _normalize_confirmed_facts(
         statement = str(item.get("statement", "")).strip()
         evidence_quote = str(item.get("evidence_quote", "")).strip()
 
-        if not statement or not evidence_quote:
-            warnings.append(
-                f"확인된 사실 #{index}: {quote_basis} 인용(evidence_quote) 없이 제외했습니다."
-            )
+        if not statement:
             continue
 
-        if len(evidence_quote) < MIN_EVIDENCE_QUOTE_LEN:
+        if not evidence_quote:
+            warnings.append(
+                f"확인된 사실 #{index}: {quote_basis} 인용 없음. 원문 대조가 필요합니다."
+            )
+        elif len(evidence_quote) < MIN_EVIDENCE_QUOTE_LEN:
             warnings.append(
                 f"확인된 사실 #{index}: 인용문이 너무 짧습니다. 원문 대조가 필요합니다."
             )
-
-        if not _quote_in_transcript(evidence_quote, transcript):
+        elif not _quote_in_transcript(evidence_quote, transcript):
             warnings.append(
-                f"확인된 사실 #{index}: {quote_basis}에서 인용문을 찾지 못했습니다. "
+                f"확인된 사실 #{index}: {quote_basis} 인용 대조 실패(OCR 오차 가능). "
                 f"내용을 반드시 검토하세요."
             )
 
@@ -208,11 +233,13 @@ def _normalize_claims(
             continue
 
         if not evidence_quote:
-            warnings.append(f"주장·입장 #{index}: {quote_basis} 인용 없이 제외했습니다.")
-            continue
-
-        if not _quote_in_transcript(evidence_quote, transcript):
-            warnings.append(f"주장·입장 #{index}: {quote_basis} 인용 대조 실패.")
+            warnings.append(
+                f"주장·입장 #{index}: {quote_basis} 인용이 없습니다. 원문 대조가 필요합니다."
+            )
+        elif not _quote_in_transcript(evidence_quote, transcript):
+            warnings.append(
+                f"주장·입장 #{index}: {quote_basis} 인용 대조 실패(OCR 오차 가능). 원문 대조 필요."
+            )
 
         claims.append(
             {
@@ -490,22 +517,59 @@ def _build_messages(transcript: str, *, input_mode: str = "transcript") -> list[
         '"questions_to_confirm": ["string"], '
         '"required_documents": ["string"], '
         '"follow_up_tasks": ["string"], '
-        '"executive_summary": "string"'
+        '"executive_summary": "string", '
+        '"case_report": {'
+        '"title": "string", "subtitle": "string", '
+        '"part1": {'
+        '"case_name": "string", '
+        '"client_rows": [{"label": "string", "value": "string"}], '
+        '"opponents": [{"role": "string", "rows": [{"label": "string", "value": "string"}]}], '
+        '"related_site": [{"label": "string", "value": "string"}], '
+        '"dispute_start": "string", '
+        '"dispute_causes": ["string"], '
+        '"litigation_status": [{"label": "string", "value": "string"}]}, '
+        '"part2": {'
+        '"fact_summary": "string", '
+        '"issues": [{"title": "string", "body": "string", "citation": "string", '
+        '"application": "string"}], '
+        '"remedy_table": [{"path": "string", "content": "string", "effectiveness": "string"}], '
+        '"strategy_bullets": ["string"]}, '
+        '"part3": {'
+        '"title": "string", "intro": "string", '
+        '"steps": [{"title": "string", "bullets": ["string"], "comment": "string"}]}, '
+        '"part4": {'
+        '"steps_table": [{"step": "string", "action": "string", '
+        '"legal_basis": "string", "purpose": "string"}], '
+        '"limitations": ["string"], "disclaimer_note": "string"}}'
         "}"
     )
 
     rules = _dispute_scenario_rules(labels, input_mode=input_mode)
+    report_rules = """
+【DOCX 4부 보고서 case_report — 필수】
+다운로드용 전문 법률 보고서 본문이다. 아래 구조를 반드시 채울 것. 자료에 없으면 value에 「(공란 — …)」.
+제1부 part1 (7항목 고정):
+1) case_name 2) client_rows(info표) 3) opponents(가/나/다 분리 가능) 4) related_site(구분|내용)
+5) dispute_start(서술) 6) dispute_causes(bullets) 7) litigation_status — 라벨 고정:
+사건번호 및 결과 / 상대방의 문제행위 / 확보된 증거 / 부족한 자료 / 의뢰인이 원하는 최종 조치 / 긴급한 검토 사항
+제2부 part2: fact_summary, issues(쟁점별 title·body·citation·application), remedy_table, strategy_bullets
+제3부 part3: 사건 성격에 맞는 title(예: 증거 확정 및 소송 절차), intro, steps(Step N. …)
+제4부 part4: steps_table(단계|조치|법적 근거|목적), limitations, disclaimer_note
+법조문·판례 번호는 원문에 명시된 것만 citation에 넣는다. 원문에 없으면 citation을 비우거나 「원문 미기재 — 변호사 확인」.
+[OCR]/[OCR-AI] 구간은 오타가 많을 수 있다. 깨진 문자열을 사실로 단정하지 말고, 읽히는 범위만 쓰고 불확실하면 공란·확인 필요로 표시.
+여러 문서가 있으면 텍스트가 깨끗한 문서(보고서·계약 정리본)를 우선 근거로 삼고, 카톡 캡처 OCR은 보조 증거로만 사용.
+"""
 
     return [
         {
             "role": "system",
             "content": (
-                "당신은 한국어 분쟁·사건 정리 초안을 작성하는 신중한 보조 도구입니다. "
+                "당신은 한국어 분쟁·사건 「법률 시나리오·전략 보고서」 초안을 작성하는 신중한 보조 도구입니다. "
                 "JSON만 출력하세요. "
                 "원문에 없는 법조문·판례·날짜·금액·당사자·승패를 창작하지 마세요. "
                 "확인된 사실과 추측(시나리오)을 엄격히 분리하세요. "
                 "각 서술 필드는 불릿 키워드가 아니라 완결된 한국어 문어체 문장으로 작성하세요.\n"
-                f"Schema:\n{schema}\n\n{rules}"
+                f"Schema:\n{schema}\n\n{rules}\n{report_rules}"
             ),
         },
         {
@@ -617,6 +681,13 @@ def _parse_and_validate(
             f"아래 확인된 사실·주장·가능 시나리오는 {source_basis} 근거와 대조하여 반드시 검토하세요."
         )
 
+    # 화면 preview용 summary를 legal에 넣어 mapper fallback에 사용
+    legal_scenario["summary"] = executive_summary
+    legal_scenario["case_report"] = normalize_case_report(
+        parsed.get("case_report"),
+        legal=legal_scenario,
+    )
+
     return {
         "summary_type": "legal_scenario",
         "summary": executive_summary,
@@ -648,9 +719,9 @@ def generate_legal_scenario_summary(
             "messages": _build_messages(transcript, input_mode=input_mode),
             "response_format": {"type": "json_object"},
             "temperature": 0.1,
-            "max_tokens": 8192,
+            "max_tokens": 16000,
         },
-        timeout=240,
+        timeout=300,
     )
 
     choices = payload.get("choices", [])

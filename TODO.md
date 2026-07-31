@@ -65,8 +65,9 @@
 * [v] 재전사 없이 요약 방식만 바꿔 다시 요약
 * [v] 요약 전용 모델 분리 (`OPENAI_SUMMARY_MODEL=gpt-4o`, 전사는 mini 유지)
 * [v] 요약 타입별 한국어 프롬프트·문서/전사 모드 규칙 강화 + `max_tokens`
+* [v] 법률 DOCX — 고정 4부 `legal-case-report` 형식 (`legal_case_report_docx.py`)
+* [v] 법률 인용 fuzzy 검증 완화 (OCR 부분 매칭)
 * [ ] 긴 문서 Map-Reduce(청크) 요약
-* [ ] 법률 인용 fuzzy 검증 완화
 
 ## Phase 6. 문서 생성
 

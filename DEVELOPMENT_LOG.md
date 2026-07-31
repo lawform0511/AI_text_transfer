@@ -1,5 +1,15 @@
 # Development Log
 
+## 2026-07-31 (법률 DOCX — 4부 보고서 형식)
+
+- `legal_case_report_docx.py` — 제1~4부 고정 형식 DOCX (남색 표·콜아웃·맑은 고딕)
+- `legal_case_report_mapper.py` — GPT `case_report` + dispute_intake 정규화
+- `legal_scenario_service` — case_report 스키마·프롬프트, OCR 인용 fuzzy, max_tokens 16000
+- `build_docx` — legal_scenario 시 4부 보고서 생성기로 전환
+- 참고: 카톡 캡처 스캔 PDF OCR 품질은 Vision/Tesseract 한계 — 텍스트 PDF·정리본을 우선
+
+---
+
 ## 2026-07-31 (인수인계 문서)
 
 - `HANDOVER.md`를 **프로젝트 루트**에 작성
