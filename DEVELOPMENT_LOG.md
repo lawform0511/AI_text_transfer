@@ -2,8 +2,9 @@
 
 ## 2026-07-31 (인수인계 문서)
 
-- `docs/HANDOVER.md` 작성 — 계정 체크리스트, 아키텍처, 로컬/Render 운영, 트러블슈팅, 남은 일, 첫 주 플랜
-- `README.md`에 인수인계 링크 추가
+- `HANDOVER.md`를 **프로젝트 루트**에 작성
+- 개인 GitHub·Render는 인수 대상 제외 → 로컬 코드 전달 + 차임자가 회사 계정으로 신규 셋업
+- `docs/HANDOVER.md` 제거, README·AGENTS·TODO 링크 수정
 
 ---
 
