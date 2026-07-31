@@ -3,15 +3,6 @@
 .env.local
 .env.*.local
 
-# 개인/인수 문서 — 회사 원격(lawform0511)에는 올리지 않음 (로컬 보관용)
-/AGENTS.md
-/CURSOR_프롬프트_설계서.md
-/DEVELOPMENT_LOG.md
-/HANDOVER.md
-/PORTFOLIO.md
-/TODO.md
-/docs/**/*.md
-
 # Node / Next.js
 node_modules/
 .next/
