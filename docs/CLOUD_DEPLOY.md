@@ -75,8 +75,9 @@ git push origin main
 | `NEXT_PUBLIC_USE_API_PROXY` | `false` |
 | `BACKEND_URL` | backend와 동일 |
 
-> Render Blueprint `fromService`가 `https://ai-text-transfer-api`처럼 **짧은 URL**만 줄 수 있습니다.  
-> 반드시 **`https://…onrender.com` 전체 URL**로 수정하세요.
+> Blueprint에서 `fromService.property: url` 은 **폐기**되었습니다.  
+> 대신 `envVarKey: RENDER_EXTERNAL_URL` 로 backend 공개 URL을 받습니다.  
+> 값이 비거나 짧으면 frontend Environment에서 `https://….onrender.com` **전체 URL**로 고친 뒤 재배포하세요.
 
 > Render는 frontend·backend **둘 다 HTTPS**라 프록시 없이 backend에 **직접** 호출합니다.  
 > `NEXT_PUBLIC_*` 변경 후 **반드시 재배포**(빌드)해야 브라우저에 반영됩니다.

@@ -32,12 +32,12 @@ services:
     envVars:
       - key: NODE_VERSION
         value: "20"
-      # Render: frontend·backend 모두 HTTPS → API 직접 호출 (대용량 업로드·프록시 500 방지)
+      # property:url 은 폐기됨 → RENDER_EXTERNAL_URL 참조
       - key: NEXT_PUBLIC_API_BASE_URL
         fromService:
           type: web
           name: ai-text-transfer-api
-          property: url
+          envVarKey: RENDER_EXTERNAL_URL
       - key: NEXT_PUBLIC_USE_API_PROXY
         value: "false"
       - key: NEXT_PUBLIC_HWP_ENABLED
@@ -46,4 +46,4 @@ services:
         fromService:
           type: web
           name: ai-text-transfer-api
-          property: url
+          envVarKey: RENDER_EXTERNAL_URL
