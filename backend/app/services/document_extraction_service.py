@@ -21,6 +21,7 @@ MAX_DOCUMENT_FILES = 10
 PDF_OCR_DPI = 200
 PDF_OCR_ZOOM = PDF_OCR_DPI / 72.0
 MIN_OCR_TEXT_LEN = 8
+_LAST_OPENAI_OCR_ERROR: str | None = None
 
 _WINDOWS_TESSERACT_PATHS = (
     Path(r"C:\Program Files\Tesseract-OCR\tesseract.exe"),
@@ -140,9 +141,12 @@ def _ocr_install_hint() -> str:
 
 
 def _pdf_page_ocr_openai(page: Any) -> str:
+    """성공 시 텍스트, 실패 시 빈 문자열. 마지막 오류는 _LAST_OPENAI_OCR_ERROR에 남긴다."""
+    global _LAST_OPENAI_OCR_ERROR
     try:
         return ocr_pdf_page(page, zoom=PDF_OCR_ZOOM)
-    except Exception:
+    except Exception as error:
+        _LAST_OPENAI_OCR_ERROR = str(error)
         return ""
 
 
@@ -185,6 +189,8 @@ def _extract_pdf(path: Path) -> str:
             "`.venv\\Scripts\\python -m pip install -r requirements.txt`"
         ) from error
 
+    global _LAST_OPENAI_OCR_ERROR
+    _LAST_OPENAI_OCR_ERROR = None
     tesseract_cmd = _configure_pytesseract()
     parts: list[str] = []
 
@@ -218,11 +224,17 @@ def _extract_pdf(path: Path) -> str:
     if parts:
         return "\n\n".join(parts)
 
+    openai_hint = ""
+    if _LAST_OPENAI_OCR_ERROR:
+        openai_hint = f"\nOpenAI Vision OCR 오류: {_LAST_OPENAI_OCR_ERROR}"
+
     if not tesseract_cmd:
         raise ValueError(
             "PDF에서 텍스트를 추출하지 못했습니다. 스캔본(이미지) PDF로 보입니다.\n"
-            "Render: backend에 OPENAI_API_KEY가 설정되어 있는지 확인하세요 "
-            "(설정 시 Vision OCR 자동 사용).\n"
+            "Render: **ai-text-transfer-api** 서비스 Environment에 "
+            "OPENAI_API_KEY가 들어 있는지 확인하세요 (web이 아님). "
+            "키를 바꾼 뒤 api를 Manual Deploy 하세요."
+            f"{openai_hint}\n"
             f"{_ocr_install_hint()}"
         )
 
@@ -230,6 +242,7 @@ def _extract_pdf(path: Path) -> str:
         "PDF에서 텍스트를 추출하지 못했습니다. "
         "스캔 품질이 낮거나 손상된 PDF일 수 있습니다. "
         "원본 해상도를 높이거나 다른 형식(DOCX 등)으로 다시 시도하세요."
+        f"{openai_hint}"
     )
 
 
