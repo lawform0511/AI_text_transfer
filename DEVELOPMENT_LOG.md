@@ -1,5 +1,37 @@
 # Development Log
 
+## 2026-08-03 (법률 보고서 — 멈춤 UX · 속도)
+
+### 작업
+
+- `/summarize` **비동기 스레드** + 프론트 `pollJobUntil` (법률 최대 45분)
+- `BackgroundTasks`는 장시간 작업에서 누락되어 `threading.Thread`로 고정
+- Stage1 reasoning → **`low`** (medium은 8k자 ~115초)
+- gpt-5 `empty content` 재시도, stale datetime naive 비교 수정
+- 좀비 uvicorn(구 동기 summarize)이 포트 점유하면 UI가 영원히 대기 — 프로세스 정리 필요
+
+### 원인
+
+- 법률은 동기 fetch로 UI가 멈춘 것처럼 보임 + gpt-5 다단 호출이 수분
+- 이전 실패: `GPT returned empty content`
+
+---
+
+## 2026-08-03 (법률 시나리오 모델 — gpt-5)
+
+### 작업
+
+- 법률 파이프라인 전용 `OPENAI_LEGAL_MODEL=gpt-5`, `OPENAI_LEGAL_REASONING_EFFORT=high` 고정
+- `llm_util.chat_json` — gpt-5/o-series 호환 (`max_completion_tokens`, temperature 생략, reasoning_effort)
+- `.env` / `.env.example` / `render.yaml` 반영 (일반 요약은 gpt-4o 유지)
+
+### 참고
+
+- 계정에 gpt-5가 없으면 `OPENAI_LEGAL_MODEL=gpt-4.1` 또는 `gpt-4o`로 내리면 됨
+- 법률 호출이 느려지고 비용이 늘어남 (의도된 품질 우선)
+
+---
+
 ## 2026-07-14 (코드 정리 · 전사 비동기 · UX 개선)
 
 ### 코드 정리

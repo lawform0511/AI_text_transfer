@@ -213,4 +213,6 @@ export type TranscribeResponse = {
 export type SummarizeResponse = {
   message: string;
   job: Job;
+  /** true면 백그라운드 처리 중 — 폴링 필요 */
+  accepted?: boolean;
 };

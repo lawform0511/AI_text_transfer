@@ -205,6 +205,8 @@ def _extract_chunk(chunk: str, *, chunk_label: str) -> dict[str, Any]:
         [{"role": "system", "content": system}, {"role": "user", "content": user}],
         temperature=0,
         max_tokens=12288,
+        # 사실 채굴은 호출이 많아 medium이면 분 단위로 늘어난다 → low
+        reasoning_effort="low",
     )
     return _normalize_ledger(parsed)
 
@@ -241,6 +243,7 @@ def _enrich_cross_document(ledger: dict[str, Any], source_text: str) -> dict[str
             [{"role": "system", "content": system}, {"role": "user", "content": user}],
             temperature=0,
             max_tokens=4000,
+            reasoning_effort="low",
         )
     except Exception:
         return ledger

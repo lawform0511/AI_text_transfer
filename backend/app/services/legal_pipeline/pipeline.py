@@ -15,8 +15,9 @@ from app.services.legal_pipeline.ledger_service import extract_ledger
 from app.services.legal_pipeline.llm_util import get_legal_model
 from app.services.legal_pipeline.validate import format_errors, validate_case_report
 
-# 연속 gpt-4o 호출이 TPM(분당 토큰)에 몰리지 않도록 Stage 사이 대기
-_STAGE_PAUSE_SEC = float(os.getenv("LEGAL_STAGE_PAUSE_SEC", "12") or "12")
+# Stage 사이 대기. 기본 0(품질 무관). 429(TPM)가 잦으면 2~12로 올린다.
+# 재시도·백오프는 openai_client.post_json에 이미 있다.
+_STAGE_PAUSE_SEC = float(os.getenv("LEGAL_STAGE_PAUSE_SEC", "0") or "0")
 
 
 def _strict_mode() -> bool:

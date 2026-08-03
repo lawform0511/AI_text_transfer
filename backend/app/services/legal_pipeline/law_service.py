@@ -55,6 +55,7 @@ def build_law_json(ledger: dict[str, Any]) -> dict[str, Any]:
             ],
             temperature=0.1,
             max_tokens=5000,
+            reasoning_effort="low",
         )
     except Exception:
         return base

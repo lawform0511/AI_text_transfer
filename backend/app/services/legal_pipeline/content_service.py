@@ -5,7 +5,10 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from app.services.legal_pipeline.llm_util import chat_json
+from app.services.legal_pipeline.llm_util import (
+    chat_json,
+    get_legal_content_reasoning_effort,
+)
 
 
 CASE_REPORT_SCHEMA = """{
@@ -174,6 +177,7 @@ def build_content(
         ],
         temperature=0.2,
         max_tokens=12288,
+        reasoning_effort=get_legal_content_reasoning_effort(),
     )
     parsed["_model"] = model
     return parsed

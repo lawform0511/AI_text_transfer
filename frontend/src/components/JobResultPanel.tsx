@@ -11,7 +11,13 @@ import {
   READY_DOWNLOAD_FORMATS,
   SUMMARY_OPTIONS,
 } from "@/lib/constants";
-import { apiDirectUrl, apiUrl, parseApiError, readJsonResponse } from "@/lib/api";
+import {
+  apiDirectUrl,
+  apiUrl,
+  parseApiError,
+  pollJobUntil,
+  readJsonResponse,
+} from "@/lib/api";
 import {
   getPreviewSectionClassName,
   getPreviewSections,
@@ -61,11 +67,14 @@ export default function JobResultPanel({ job, onJobUpdated }: JobResultPanelProp
     setIsResummarizing(true);
 
     try {
-      const response = await fetch(apiUrl(`/api/jobs/${job.job_id}/summarize`), {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ summary_type: summaryType }),
-      });
+      const response = await fetch(
+        apiDirectUrl(`/api/jobs/${job.job_id}/summarize`),
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ summary_type: summaryType }),
+        },
+      );
 
       const summarizeResult = await readJsonResponse<SummarizeResponse>(
         response,
@@ -77,6 +86,26 @@ export default function JobResultPanel({ job, onJobUpdated }: JobResultPanelProp
       }
 
       onJobUpdated(summarizeResult.data.job);
+
+      const needsSummarizePolling =
+        summarizeResult.data.accepted !== false &&
+        (summarizeResult.data.accepted ||
+          summarizeResult.data.job.status === "summarizing");
+
+      if (needsSummarizePolling) {
+        const completedSummaryJob = await pollJobUntil<Job>(job.job_id, {
+          targetStatuses: ["completed"],
+          timeoutMs:
+            summaryType === "legal_scenario" ? 45 * 60 * 1000 : 15 * 60 * 1000,
+          onProgress: (progressJob) => onJobUpdated(progressJob),
+          failureMessage: "요약 생성에 실패했습니다.",
+          timeoutMessage:
+            summaryType === "legal_scenario"
+              ? "법률 보고서 생성 시간이 초과되었습니다. 잠시 후 다시 시도하세요."
+              : "요약 생성 시간이 초과되었습니다. 잠시 후 다시 시도하세요.",
+        });
+        onJobUpdated(completedSummaryJob);
+      }
     } catch (error) {
       if (error instanceof Error) {
         setProcessError(error.message);

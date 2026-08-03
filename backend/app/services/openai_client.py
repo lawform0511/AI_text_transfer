@@ -65,10 +65,10 @@ def get_chat_model() -> str:
 
 
 def get_summary_model() -> str:
-    """요약·법률 시나리오 전용 모델 (품질 우선).
+    """일반 요약(회의·결정·발표)용 모델.
 
     OPENAI_SUMMARY_MODEL이 없으면 gpt-4o를 쓴다.
-    법률 파이프라인은 OPENAI_LEGAL_MODEL이 있으면 그쪽을 우선한다
+    법률 시나리오는 OPENAI_LEGAL_MODEL(권장: gpt-5)을 별도로 쓴다
     (`legal_pipeline.llm_util.get_legal_model`).
     전사·화자 분리는 get_chat_model()(기본 mini)을 유지해 비용을 나눈다.
     """

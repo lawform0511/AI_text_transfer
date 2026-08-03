@@ -149,7 +149,7 @@ export default function Home() {
   const [fileSource, setFileSource] = useState<SourceType | null>(null);
   const [recentJobs, setRecentJobs] = useState<JobListItem[]>([]);
   const [recentJobsLoading, setRecentJobsLoading] = useState(false);
-  const [summaryType, setSummaryType] = useState<SummaryType>("basic");
+  const [summaryType, setSummaryType] = useState<SummaryType>("legal_scenario");
   const [downloadFormat, setDownloadFormat] = useState<DownloadFormat>("docx");
 
   const [health, setHealth] = useState<HealthResponse | null>(null);
@@ -479,7 +479,36 @@ export default function Home() {
         throw new Error(summarizeResult.errorMessage ?? "GPT 요약 생성에 실패했습니다.");
       }
 
-      setJob(summarizeResult.data.job);
+      // accepted 응답은 slim job — 기존 transcript 유지 후 폴링으로 갱신
+      setJob((prev) =>
+        prev
+          ? { ...prev, ...summarizeResult.data.job, transcript: prev.transcript }
+          : summarizeResult.data.job,
+      );
+
+      const needsSummarizePolling =
+        summarizeResult.data.accepted !== false &&
+        (summarizeResult.data.accepted ||
+          summarizeResult.data.job.status === "summarizing");
+
+      if (needsSummarizePolling) {
+        const completedSummaryJob = await pollJobUntil<Job>(
+          uploadData.job.job_id,
+          {
+            targetStatuses: ["completed"],
+            timeoutMs:
+              summaryType === "legal_scenario" ? 45 * 60 * 1000 : 15 * 60 * 1000,
+            onProgress: (progressJob) => setJob(progressJob),
+            failureMessage: "GPT 요약 생성에 실패했습니다.",
+            timeoutMessage:
+              summaryType === "legal_scenario"
+                ? "법률 보고서 생성 시간이 초과되었습니다. 작업 이력에서 상태를 확인하거나 다시 시도하세요."
+                : "요약 생성 시간이 초과되었습니다. 잠시 후 다시 시도하세요.",
+          },
+        );
+        setJob(completedSummaryJob);
+      }
+
       void fetchRecentJobs();
     } catch (error) {
       if (error instanceof TypeError) {
@@ -511,11 +540,14 @@ export default function Home() {
     setProcessingStep("summarizing");
 
     try {
-      const response = await fetch(apiUrl(`/api/jobs/${job.job_id}/summarize`), {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ summary_type: summaryType }),
-      });
+      const response = await fetch(
+        apiDirectUrl(`/api/jobs/${job.job_id}/summarize`),
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ summary_type: summaryType }),
+        },
+      );
 
       const summarizeResult = await readJsonResponse<SummarizeResponse>(
         response,
@@ -527,6 +559,26 @@ export default function Home() {
       }
 
       setJob(summarizeResult.data.job);
+
+      const needsSummarizePolling =
+        summarizeResult.data.accepted !== false &&
+        (summarizeResult.data.accepted ||
+          summarizeResult.data.job.status === "summarizing");
+
+      if (needsSummarizePolling) {
+        const completedSummaryJob = await pollJobUntil<Job>(job.job_id, {
+          targetStatuses: ["completed"],
+          timeoutMs:
+            summaryType === "legal_scenario" ? 45 * 60 * 1000 : 15 * 60 * 1000,
+          onProgress: (progressJob) => setJob(progressJob),
+          failureMessage: "요약 생성에 실패했습니다.",
+          timeoutMessage:
+            summaryType === "legal_scenario"
+              ? "법률 보고서 생성 시간이 초과되었습니다. 잠시 후 다시 시도하세요."
+              : "요약 생성 시간이 초과되었습니다. 잠시 후 다시 시도하세요.",
+        });
+        setJob(completedSummaryJob);
+      }
     } catch (error) {
       if (error instanceof TypeError) {
         setProcessError(`백엔드(${describeApiTarget()})에 연결할 수 없습니다.`);

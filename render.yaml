@@ -19,6 +19,14 @@ services:
         value: gpt-4o-mini
       - key: OPENAI_SUMMARY_MODEL
         value: gpt-4o
+      - key: OPENAI_LEGAL_MODEL
+        value: gpt-5
+      - key: OPENAI_LEGAL_REASONING_EFFORT
+        value: medium
+      - key: OPENAI_LEGAL_CONTENT_REASONING_EFFORT
+        value: high
+      - key: LEGAL_STAGE_PAUSE_SEC
+        value: "0"
       - key: PYTHON_VERSION
         value: "3.12.0"
       - key: HWP_ENABLED

@@ -6,6 +6,12 @@ export const SUMMARY_OPTIONS: {
   description: string;
 }[] = [
   {
+    value: "legal_scenario",
+    label: "법률 시나리오",
+    description:
+      "분쟁·사건 자료를 분리해 법률 보고서 초안을 만듭니다. 법률 자문이 아닌 AI 초안입니다.",
+  },
+  {
     value: "basic",
     label: "기본 요약",
     description: "핵심 내용을 짧게 정리합니다.",
@@ -24,12 +30,6 @@ export const SUMMARY_OPTIONS: {
     value: "presentation",
     label: "발표자료 형식",
     description: "슬라이드에 적합한 구조로 정리합니다.",
-  },
-  {
-    value: "legal_scenario",
-    label: "예측 법률 시나리오",
-    description:
-      "분쟁·사건 자료를 분리해 정리합니다. 법률 자문이 아닌 AI 초안입니다.",
   },
 ];
 
